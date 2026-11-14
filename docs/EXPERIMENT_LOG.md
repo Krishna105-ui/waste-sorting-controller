@@ -465,7 +465,7 @@ question for the student, not a tuning question.
 (test mAP@0.5 0.45, count-purity error 8 points per 5 s window)?
 **Setup.** `train.bat detect`, full SortWaste training split (3,590 frames), ImageNet backbones,
 designs as in `configs/detect.yaml`. Epoch kept per run: best validation mAP@0.5:0.95 (EMA weights).
-Detector chosen on validation mAP@0.5; test frames evaluated once. Report: `reports/detect/`.
+Detector chosen on validation mAP@0.5:0.95; test frames evaluated once. Report: `reports/detect/`.
 
 | model | epochs run | epoch kept | val mAP@0.5 | test mAP@0.5 | test mAP@0.5:0.95 | test purity error | train min |
 |---|---|---|---|---|---|---|---|
@@ -511,3 +511,19 @@ unit test (`tests/test_segmentation.py`) checks value and gradients against the 
 same model, loss, AMP and memory budget): the first batch of epoch 1 (760 positives) and the 16
 training frames with the most objects, augmented (2,064 to 2,169 positives). Peak 2,349 MiB of the
 3,105 MiB budget; the mask loss no longer sets the peak. Smoke run passed; full run restarted.
+
+## D-02: WasteYOLO-R18 again, with a schedule that ends inside the run (planned 2026-11-15)
+
+**Question.** D-01's WasteYOLO-R18 stopped early at epoch 55 of 100 with its learning rate still at
+0.0045 of 0.01: the low-rate end of the cosine schedule, where detectors usually gain their last
+points, never came. Does the same network gain when the schedule is allowed to finish?
+**Setup** (fixed before the run; approved by the student on 2026-11-15). New run `wasteyolo_r18_e60`
+in `configs/detect.yaml`: identical network, data, augmentation and settings, 60 epochs (as
+RetinaNet-R18), cosine schedule over those 60 epochs, early stopping off. The first run stays as it
+is. About 1.5 GPU hours.
+**Decision rule** (unchanged from D-01). The epoch kept inside each run and the detector kept among
+all three runs are chosen on validation mAP@0.5:0.95 only. If the rerun is not better on
+validation, the first run stays selected; its test numbers are reported either way. If the
+selection changes, the stages `evaluate` and `robustness` use the new detector (they read
+`models/detect/selected.json`), and they run after `detect` in the same `train.bat` call.
+**Result.** Pending.

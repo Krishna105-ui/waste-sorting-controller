@@ -11,13 +11,13 @@ Status values: **DONE** (implemented and verified by a run), **PARTIAL**, **PLAN
 Paths that do not exist yet are the planned locations from `docs/DESIGN.md`.
 
 Last updated: 2026-11-14 (week 4 done; weeks 5 to 7 written and tested, their full runs in progress).
-Of 68 rows: 36 DONE, 23 PARTIAL, 8 PLANNED, 1 open DEVIATION (L1).
+Of 68 rows: 36 DONE, 23 PARTIAL, 8 PLANNED, 1 DEVIATION (L1, accepted by the student).
 
 ## 0. Deviation from the compendium
 
 | ID | Compendium | What the project does | Basis | Status |
 |---|---|---|---|---|
-| L1 | "Every student must submit a reproducible implementation in C, C++ or Java"; the compendium does not mention Python | The whole project is Python 3.11: PyTorch for the deep models, NumPy for the from-scratch fundamentals. Rows CT1, CT2, CT5, CT9a, CT9b and U5.4 are met in their Python form | The student stated on 2026-11-13 that the project may be written in Python. No written permission is on file | **DEVIATION**: obtain the instructor's confirmation in writing and keep it with the submission |
+| L1 | "Every student must submit a reproducible implementation in C, C++ or Java"; the compendium does not mention Python | The whole project is Python 3.11: PyTorch for the deep models, NumPy for the from-scratch fundamentals. Rows CT1, CT2, CT5, CT9a, CT9b and U5.4 are met in their Python form | The student stated on 2026-11-13, and again on 2026-11-15, that Python is permitted, and decided not to seek a written confirmation. No written permission is on file | **DEVIATION**, accepted by the student (2026-11-15) |
 
 ## A. Common technical and submission requirements
 

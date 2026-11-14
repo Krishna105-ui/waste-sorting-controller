@@ -1,7 +1,7 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-15, 00:00. Weeks 4 and 5 (detection) finished; segmentation paused after epoch 37 of 100 (problem 19).
+Last updated: 2026-11-15, 01:00. Weeks 4 and 5 (detection) finished; segmentation paused after epoch 37 of 100 (problem 19); the next `train.bat` call is prepared.
 
 ## Current phase
 
@@ -18,8 +18,13 @@ batches, and `train.bat` was restarted at 22:49. The run was stopped from outsid
 the laptop was low on system memory (problem 19): after epoch 3 (22:55) and, after resuming, after
 epoch 37 (23:59). Validation score so far (mean of mask mAP@0.5:0.95 and mIoU): 0.176 at epoch 5,
 0.251 at epoch 30, 0.242 at epoch 35; mask mAP@0.5 0.33, mIoU 0.30 to 0.32. The checkpoint is
-complete; `train.bat` resumes from it, then runs `vae` (about 30 min) and `evaluate` (about 15
-min). Remaining time for `segment`: up to about 1.8 h (63 epochs at 97 s), less if it stops early.
+complete.
+
+**Next `train.bat` call (to be started in its own Command Prompt window, about 4.5 hours):**
+`detect` trains only the approved WasteYOLO-R18 rerun (D-02, about 1.7 h with re-evaluation;
+the two finished runs are kept), then `segment` resumes at epoch 38 (up to about 1.8 h), then
+`vae` (about 30 min), `evaluate` (about 15 min) and the approved `robustness` stage (about
+10 min). The `train.bat` with the stage `robustness` is now in place (2026-11-15, 00:55).
 
 GPU runs of weeks 4 to 6 were approved by the student on 2026-11-14, each after a passing smoke
 test. Week 7-8 GPU runs, new downloads and architecture changes still need approval.
@@ -45,7 +50,8 @@ writing (`REQUIREMENTS_TRACEABILITY.md`, row L1; `docs/DESIGN.md`, section 0).
 | Detectors, segmentation, VAE, quality control, application, end-to-end evaluation: written and smoke-tested | `wsc/models/`, `wsc/train/`, `wsc/quality_control/`, `wsc/app/`, `tools/run_*.py` | `train.bat smoke`, `test.bat` |
 | Detector learning checks on 256 frames | `docs/EXPERIMENT_LOG.md` D-00 | |
 | **Object detection (week 5)**: WasteYOLO-R18 and RetinaNet-R18 trained in full, benchmark, per-class AP, speed, purity and alerts on the test scenes | `reports/detect/DETECT_REPORT.md` (4 figures, 4 sample frames), `models/detect/`, D-01 | `train.bat detect` (264 min; a rerun skips finished runs); 7 result checks in `tests/test_detect_artifacts.py` pass |
-| Unit tests: 229, all passing; 29 of them wait for the runs of weeks 5 to 8 | `tests/` (25 files) | `test.bat` (1 to 3 min) |
+| Unit tests: 230, all passing; 22 of them wait for the runs of weeks 5 to 8 | `tests/` (25 files) | `test.bat` (1 to 3 min) |
+| Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Week 8 stage `robustness` (corruptions, cross-dataset, error analysis): written and smoke-tested, not run | `tools/run_robustness.py`, `wsc/evaluation/robustness.py` | added to `train.bat` after the overnight run |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00, D-01, S-00 | |
 
@@ -181,10 +187,8 @@ Not tested: `setup.bat install` (it would run pip against the network; everythin
 
 | Issue | Needed from |
 |---|---|
-| **Rerun WasteYOLO-R18 with a schedule that anneals?** It stopped early at epoch 55 of 100 with its learning rate still near half the start value (D-01); the selected detector meets the mAP target only just (0.455 against 0.45). About 1.5 to 2.5 GPU hours | the student's approval (week 8 candidate) |
-| Python is not named in the written compendium | the student: written confirmation from the instructor |
-| **Fine-tuned classifiers without class weighting?** WasteCNN gained 0.080 macro-F1 without it, but its recall of the rare contaminants fell (metal 0.74 to 0.32, cardboard 0.41 to 0.16; experiment log C-04). Retraining the two selected settings takes about 17 GPU minutes | the student: is macro-F1 or rare-contaminant recall the priority? Then approval (week 8 candidate) |
-| No Git repository yet (`git init`, first commit) | the student's go-ahead |
+| WasteYOLO-R18 rerun (D-02) and the stage `robustness`: approved 2026-11-15, configured, waiting for the next `train.bat` call | the student starts `train.bat` in a Command Prompt window |
+| **Fine-tuned classifiers without class weighting?** WasteCNN gained 0.080 macro-F1 without it, but its recall of the rare contaminants fell (metal 0.74 to 0.32, cardboard 0.41 to 0.16; experiment log C-04). Recommended on 2026-11-15: keep the weighting (catching contaminants is the purpose of the system) and report the trade-off as a design decision | the student's decision (not taken yet) |
 | SortWaste publishes no licence; check sheets and several report figures show SortWaste crops | decision whether the repository will be public; possibly an email to the authors |
 | ZeroWaste licence statements conflict (CC BY-NC 4.0 vs CC BY 4.0) | none; treated as non-commercial |
 | ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it |
@@ -193,7 +197,9 @@ Not tested: `setup.bat install` (it would run pip against the network; everythin
 | Individual or team project; submission date | the student |
 
 Resolved: the ImageNet weights (95 MB) were downloaded and the week 4-6 GPU runs approved
-(2026-11-14). The application keeps the stacked LSTM, although the tanh RNN scores better (purity
+(2026-11-14). Python: the student confirmed again on 2026-11-15 that it is permitted and will not
+seek a written confirmation (traceability L1, accepted deviation). Git: local repository created
+on 2026-11-15 with the student's approval; nothing is pushed anywhere. The application keeps the stacked LSTM, although the tanh RNN scores better (purity
 error 5.74 against 6.37 points): the student's decision of 2026-11-14 (T-01). The headless OpenCV build needs no replacement: the application shows video in a
 Tkinter window (`docs/DESIGN.md` 4.1).
 
@@ -228,15 +234,12 @@ Tkinter window (`docs/DESIGN.md` 4.1).
 
 ## Next steps
 
-While the run works (no other GPU job in the meantime):
-1. Check each stage as it finishes: figures by eye, report sentences against the numbers, and the
-   artifact tests (they switch on when the stage's results exist). Detection: done.
-2. Experiment-log entries for segmentation, VAE and evaluation (the stage `evaluate` runs the
-   application with the trained detector: counting against the annotated tracks, the forecaster on
-   detector features, end-to-end speed).
-3. After the run: swap in the `train.bat` with the stage `robustness` (prepared, not yet in place,
-   because a batch file must not change while it runs), regenerate the detection report (its
-   wording was corrected after the stage had started; the runs are not repeated), run `test.bat`.
+1. The student starts `train.bat` in a Command Prompt window (about 4.5 hours, see above).
+2. While it runs: check each stage as it finishes (figures by eye, report sentences against the
+   numbers, artifact tests) and write the log entries D-02, segmentation, VAE, evaluation and
+   robustness. Meanwhile, no GPU work: drafts of the technical report, model card, user guide and
+   demo plan.
+3. After the run: `test.bat`, update this file and the traceability, commit.
 
 Week 8: robustness tests, error analysis, technical report, metric dashboard, model card, user
 guide, demo plan, contribution record, final clean rerun.
