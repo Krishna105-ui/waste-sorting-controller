@@ -1,0 +1,98 @@
+# Waste Sorting and Recycling Quality Controller
+
+Deep Learning PBL, Project 07 (CSAI3027P). Industry domain: circular economy.
+
+A system that looks at a conveyor-belt image, video or camera feed and reports which waste
+materials are present, where they are (boxes and masks), how many there are, how pure the selected
+recycling stream looks, and how the stream is changing over time.
+
+> **Status (2026-11-14): weeks 4 and 5 (classification, detection) finished.** GoogLeNet fine-tuned
+> from ImageNet reaches test macro-F1 0.655 on 8 classes (week-2 from-scratch baseline 0.252). The
+> WasteYOLO-R18 detector reaches test mAP@0.5 0.455 on SortWaste (RetinaNet-R18 0.438) and reads
+> stream purity within 5.0 points per 5 s window. The LSTM stream monitor is trained. Segmentation,
+> VAE and the end-to-end evaluation are written and tested; their full runs are in progress. See
+> [`PROJECT_PROGRESS.md`](PROJECT_PROGRESS.md).
+
+## Setup
+
+Python 3.11 with the packages in `requirements.txt`, and the raw datasets in the folders named in
+`configs/datasets.yaml`. Nothing has to be compiled.
+
+```bat
+setup.bat           :: check Python, packages, GPU, datasets, disk space
+setup.bat install   :: install the packages first (about 2.5 GB if PyTorch is missing), then check
+```
+
+## What works today
+
+```bat
+train.bat           :: run every pipeline stage that has not finished yet
+train.bat status    :: which stages have finished
+train.bat help      :: list stages
+
+train.bat audit         :: read-only audit of both datasets            -> reports\dataset_audit\
+train.bat prepare       :: resized frames, clean splits, labels, crops -> data\processed\, reports\prepare\   (about 2 minutes)
+train.bat fundamentals  :: NumPy only: neurons, MLP, gradient checks, SVD, baseline classifier
+                        ::                                             -> reports\fundamentals\               (about 7 minutes)
+train.bat learning      :: NumPy only: optimizer, activation and initialization studies, Hebb, Oja,
+                        :: competitive learning, delta rule, RBM, Hopfield -> reports\learning\               (about 1 minute)
+train.bat classify      :: GPU: WasteCNN + ablations, ResNet-18 and GoogLeNet fine-tuned, 2D/3D convolution
+                        ::                                             -> reports\classify\                   (145 minutes)
+train.bat detect        :: GPU: WasteYOLO-R18 and RetinaNet-R18, purity and alerts -> reports\detect\         (about 4.5 hours)
+train.bat segment       :: GPU: multi-task WasteYOLO-R18 on ZeroWaste-f -> reports\segment\                   (about 2.5 hours)
+train.bat lstm          :: CPU: stream monitor, LSTM vs tanh RNN vs baselines -> reports\lstm\                (about 2 minutes)
+train.bat vae           :: GPU: conditional VAE, rare-class study      -> reports\vae\                        (about 30 minutes)
+train.bat evaluate      :: the whole chain on the test scenes: speed, counting -> reports\benchmarks\         (about 15 minutes)
+train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
+train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
+
+test.bat                :: all unit tests (230; the checks of a stage's results are skipped until it has run)
+```
+
+Every training stage is resumable: an interrupted run continues from its last epoch, and finished
+runs are not trained again. Run one GPU stage at a time; two processes on the 4 GB GPU push memory
+into shared system RAM and both slow down several times.
+
+## The application
+
+```bat
+run.bat                 :: menu
+run.bat demo --show     :: a SortWaste test scene as a video: detections, tracking, purity, alerts, forecast
+run.bat video PATH      :: a video file or a folder of frames   -> outputs\video_...\ (annotated MP4, CSVs, summary)
+run.bat image PATH      :: one image
+run.bat camera          :: the webcam, live (works technically; the models only know two industrial belts)
+```
+
+## Documents
+
+| File | Content |
+|---|---|
+| [`docs/DESIGN.md`](docs/DESIGN.md) | Language decision, hardware assessment, measured feasibility, model designs, architecture, automation, data preparation, evaluation plan, open gaps |
+| [`docs/DATASET_CARD.md`](docs/DATASET_CARD.md) | What the two datasets are, licences, audit findings, decisions, prepared-data counts |
+| [`reports/dataset_audit/DATASET_AUDIT.md`](reports/dataset_audit/DATASET_AUDIT.md) | Full generated audit with charts and sample sheets |
+| [`reports/prepare/PREPARE_REPORT.md`](reports/prepare/PREPARE_REPORT.md) | Generated report of the preparation stage with check sheets |
+| [`reports/fundamentals/FUNDAMENTALS_REPORT.md`](reports/fundamentals/FUNDAMENTALS_REPORT.md) | Generated report of week 2: neurons, tensor sandbox, gradient checks, SVD, baseline classifiers, 14 figures |
+| [`reports/learning/LEARNING_REPORT.md`](reports/learning/LEARNING_REPORT.md) | Generated report of week 3: optimizers, activations, initialization, Hebb and Oja, competitive learning, perceptron and delta rule, RBM, Hopfield memory, and how these rules differ from error-correction learning; 11 figures |
+| [`reports/classify/CLASSIFY_REPORT.md`](reports/classify/CLASSIFY_REPORT.md) | Generated report of week 4: ImageNet weight check, benchmark of four CNNs against the baseline, per-class results, 11 one-factor experiments, feature maps, 3D convolution; 10 figures |
+| [`reports/detect/DETECT_REPORT.md`](reports/detect/DETECT_REPORT.md) | Generated report of week 5: two detectors trained on SortWaste, benchmark, per-class AP, speed, count purity and contamination alerts on the test scenes; 4 figures and sample frames |
+| [`reports/lstm/LSTM_REPORT.md`](reports/lstm/LSTM_REPORT.md) | Generated report of the stream monitor: LSTM against tanh RNN, persistence and moving average; 3 figures |
+| [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md) | Every experiment in the order it was run, with what was decided from it |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Eight-week plan with weekly exit checks |
+| [`REQUIREMENTS_TRACEABILITY.md`](REQUIREMENTS_TRACEABILITY.md) | Every university requirement mapped to code, test, evidence and status |
+| [`PROJECT_PROGRESS.md`](PROJECT_PROGRESS.md) | What is done, what was measured, what is next |
+
+## Language
+
+Everything is Python 3.11. The deep models (CNN classifiers, detector, segmentation, LSTM, VAE) are
+defined, trained and evaluated with PyTorch by code in this repository; no pretrained detector or
+external training framework is wrapped. The fundamentals (neurons, MLP, backpropagation, optimizers,
+SVD, learning rules) are written from scratch on NumPy arrays and do not import PyTorch; a unit
+test enforces that.
+
+The course compendium names C, C++ or Java. Python is used on the student's statement of
+2026-11-13 that it is permitted; see `docs/DESIGN.md`, section 0.
+
+## Data
+
+The raw datasets (ZeroWaste-f and SortWaste, about 18 GB) are not part of this repository and are
+never modified. See the dataset card for sources, licences and citation.

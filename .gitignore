@@ -1,0 +1,45 @@
+# Raw and derived data never go into Git (multi-gigabyte).
+data/raw/
+data/processed/
+data/processed_smoke/
+data/splits_smoke/
+data/splits/*.bin
+
+# Trained weights and checkpoints (published separately as release assets).
+models/**/*.pt
+models/**/*.bin
+models/**/*.onnx
+models/**/checkpoints/
+
+# Build output and downloaded third-party SDKs.
+build/
+out/
+third_party/
+
+# Run-time state.
+logs/
+reports/.stages/
+reports/**/cache/
+reports/dataset_audit_subset/
+reports/prepare_smoke/
+reports/fundamentals_smoke/
+reports/learning_smoke/
+experiments/fundamentals_smoke/
+experiments/learning_smoke/
+models/fundamentals_smoke/
+reports/*_smoke/
+experiments/*_smoke/
+models/*_smoke/
+models/pretrained/*.pth
+
+# Application outputs and the assembled demo video.
+outputs/
+demo/*.mp4
+__pycache__/
+*.pyc
+
+# Editor / OS noise.
+.vs/
+.vscode/
+*.user
+Thumbs.db

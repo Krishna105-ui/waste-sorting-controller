@@ -1,0 +1,39 @@
+{
+  "hyperparameters": {
+    "layer_sizes": [
+      64,
+      8
+    ],
+    "hidden_activation": "relu",
+    "initializer": "he",
+    "optimizer": "momentum",
+    "learning_rate": 0.002,
+    "momentum": 0.9,
+    "batch_size": 64,
+    "epochs_run": 60,
+    "epoch_kept": 23,
+    "weight_decay": 0.03,
+    "class_weighting": "none",
+    "seed": 20261112
+  },
+  "parameters_total": 520,
+  "parameters_by_layer": [
+    {
+      "layer": 1,
+      "activation": "identity",
+      "weights": "64 x 8",
+      "biases": 8,
+      "parameters": 520
+    }
+  ],
+  "seconds": 1.6,
+  "best_epoch": 23,
+  "best_val_macro_f1": 0.18468238262555398,
+  "final_epoch": {
+    "train_loss": 1.5894604613120766,
+    "val_loss": 1.5822648976370215,
+    "train_macro_f1": 0.1849688961370711,
+    "val_macro_f1": 0.1811017297067478
+  },
+  "class_weights": null
+}

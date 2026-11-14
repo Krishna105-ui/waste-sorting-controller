@@ -1,0 +1,38 @@
+# Stage "fundamentals" (tools/run_fundamentals.py). Everything here runs on the CPU with NumPy only.
+# The seed comes from configs/datasets.yaml.
+
+features:
+  crop_side: 32            # crops are block-averaged from 128 to 32 pixels: 3,072 numbers per crop
+  components: 64           # principal components kept as the classifier input
+  whiten: true             # divide every component by its standard deviation
+
+svd:
+  jacobi_ranks: [1, 2, 4, 8, 16, 32]                 # rank-k approximations of one grey crop
+  reconstruction_ranks: [4, 16, 64, 256]             # shown as pictures
+  error_ranks: [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 3072]
+
+# Baseline classifiers on the PCA features. Architecture, optimizer, batch size and number of epochs
+# are fixed. The three settings under "grid" are chosen by validation macro-F1: every combination is
+# trained, for each model, and the test split is evaluated only for the combination that wins.
+# History (docs/EXPERIMENT_LOG.md, F-01 to F-03): a first run used the single setting lr 0.05,
+# weight decay 0.0001; the MLP overfitted from epoch 4 on. A first grid (lr 0.005 / 0.02 / 0.05,
+# weight decay 0.0001 / 0.001 / 0.01) put the best validation score in its corner (smallest lr,
+# largest weight decay), so the grid was moved once towards smaller steps and stronger decay. Both
+# changes were made for validation reasons; the choice itself is always made on validation only.
+baseline:
+  models:
+    softmax_regression: {hidden: []}        # one layer of sigmoid-type neurons: a linear classifier
+    mlp: {hidden: [128, 64]}
+  hidden_activation: relu
+  init: he
+  optimizer: momentum                       # the momentum-based optimizer; "sgd" is compared below
+  momentum: 0.9
+  batch_size: 64
+  epochs: 60                                # the epoch kept is chosen on validation
+  grid:
+    lr: [0.002, 0.005, 0.02]
+    weight_decay: [0.001, 0.01, 0.03, 0.1]
+    class_weighting: [none, balanced]
+  optimizers_compared: [sgd, momentum]      # same network, same start, same data order
+  repeat_seeds: 5                           # the chosen MLP setting is trained with this many seeds
+  bootstrap: 2000                           # resamples of objects for the confidence intervals

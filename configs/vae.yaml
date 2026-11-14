@@ -1,0 +1,27 @@
+# Stage "vae" (tools/run_vae.py): week 6, PyTorch on the GPU. SortWaste crops at 64x64, 8 classes.
+# The seed comes from configs/datasets.yaml. Synthetic crops are used for TRAINING only; every
+# validation and test number below is measured on real crops.
+
+model: {latent: 64, widths: [32, 64, 128, 256]}       # 2,208,963 parameters (docs/DESIGN.md 3.7)
+
+train:
+  epochs: 100
+  batch_size: 128
+  lr: 0.001
+  beta: 1.0
+  beta_warmup_epochs: 20           # beta rises linearly from 0 over the first 20 epochs
+  patience: 20                     # stop after 20 epochs without a lower validation loss (at the final beta)
+
+# Does adding VAE samples of the rare classes help a classifier? WasteCNN with the reference settings
+# of configs/classify.yaml, trained twice per seed: on the real training crops, and on the real crops
+# plus `synthetic_per_real` synthetic crops for every real crop of each rare class. Settled before
+# the run; evaluated on the real validation crops (epoch kept) and once on the real test crops.
+rare_study:
+  classes: [metal, cardboard, pet_oleo]
+  synthetic_per_real: 1.0
+  seeds: 2
+  epochs: 40
+
+figures:
+  reconstructions: 8               # validation crops, one per class
+  samples_per_class: 8

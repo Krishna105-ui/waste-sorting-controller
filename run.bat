@@ -1,0 +1,70 @@
+@echo off
+rem ===========================================================================
+rem  run.bat - start the application.
+rem
+rem      run.bat                        menu
+rem      run.bat demo [--show]          a SortWaste test scene as a video, processed and saved
+rem      run.bat video PATH [--show]    a video file or a folder of frames
+rem      run.bat image PATH             one image
+rem      run.bat camera [--index N]     the webcam, live in a window
+rem      add --cpu to any mode to run without the GPU
+rem
+rem  Needs the trained detector ("train.bat detect"); the purity forecast also
+rem  needs "train.bat lstm". Outputs go to outputs\<mode>_<name>_<time>\ :
+rem  annotated image or MP4, per-frame and per-detection CSV, summary JSON.
+rem
+rem  NOTE: paths are never expanded inside ( ... ) blocks, because the project
+rem  folder name contains parentheses.
+rem ===========================================================================
+setlocal EnableExtensions
+
+call "%~dp0scripts\env.bat"
+if %ERRORLEVEL% neq 0 exit /b 1
+cd /d "%WSC_ROOT%"
+if not exist "models\detect\selected.json" goto :no_model
+if "%~1"=="" goto :menu
+%WSC_PYTHON% -m wsc.app %*
+exit /b %ERRORLEVEL%
+
+:menu
+echo.
+echo   Waste Sorting and Recycling Quality Controller
+echo.
+echo     1  demo: a SortWaste test scene, shown in a window and saved
+echo     2  a video file or a folder of frames
+echo     3  one image
+echo     4  the webcam, live
+echo     5  quit
+echo.
+set "CHOICE="
+set /p "CHOICE=  choose 1-5: "
+if "%CHOICE%"=="1" goto :m_demo
+if "%CHOICE%"=="2" goto :m_video
+if "%CHOICE%"=="3" goto :m_image
+if "%CHOICE%"=="4" goto :m_camera
+exit /b 0
+
+:m_demo
+%WSC_PYTHON% -m wsc.app demo --show
+exit /b %ERRORLEVEL%
+
+:m_video
+set "INPUT="
+set /p "INPUT=  path to the video file or the folder of frames: "
+%WSC_PYTHON% -m wsc.app video "%INPUT%" --show
+exit /b %ERRORLEVEL%
+
+:m_image
+set "INPUT="
+set /p "INPUT=  path to the image: "
+%WSC_PYTHON% -m wsc.app image "%INPUT%"
+exit /b %ERRORLEVEL%
+
+:m_camera
+%WSC_PYTHON% -m wsc.app camera
+exit /b %ERRORLEVEL%
+
+:no_model
+echo [run] No trained detector yet (models\detect\selected.json is missing).
+echo [run] Train it first with "train.bat detect" (about 4 to 5 hours on the GPU).
+exit /b 1

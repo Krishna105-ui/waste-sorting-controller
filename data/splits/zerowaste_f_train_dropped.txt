@@ -1,0 +1,3 @@
+09_frame_002000-2	second copy of 09_frame_002000 in the same split
+09_frame_003000	same video frame is also listed in test
+10_frame_030000-2	second copy of 10_frame_030000 in the same split

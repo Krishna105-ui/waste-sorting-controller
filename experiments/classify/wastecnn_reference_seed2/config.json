@@ -1,0 +1,21 @@
+{
+  "epochs": 40,
+  "batch_size": 128,
+  "momentum": 0.9,
+  "nesterov": true,
+  "warmup_epochs": 2,
+  "label_smoothing": 0.1,
+  "class_weighting": "balanced",
+  "augmentation": "full",
+  "amp": true,
+  "seed": 20261113,
+  "num_classes": 8,
+  "pretrained": false,
+  "input_size": 64,
+  "lr": 0.05,
+  "weight_decay": 0.0005,
+  "batch_norm": true,
+  "dropout": 0.3,
+  "init": "he",
+  "arch": "wastecnn"
+}

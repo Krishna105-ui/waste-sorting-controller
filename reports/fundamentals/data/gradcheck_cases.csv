@@ -1,0 +1,7 @@
+case,parameters,max_relative_error,max_abs_difference,seconds
+"5-7-6-4, sigmoid, cross-entropy",118,1.30161007482565e-09,3.4718851925352734e-11,0.03
+"5-7-6-4, tanh, cross-entropy",118,1.2121208083826992e-10,3.75957043274866e-11,0.02
+"5-7-6-4, relu, cross-entropy",118,1.6890503459888647e-10,2.363095830126838e-11,0.02
+"5-8-4, tanh, weighted cross-entropy + weight decay",84,9.968128741146675e-11,3.3287150813521293e-11,0.01
+"5-6-2, tanh, squared error",50,6.605139769082801e-11,3.083418242955105e-11,0.0
+"64-128-64-8, relu, baseline network on 16 real crops, weighted loss + weight decay",17096,2.1498791951909259e-10,8.405288184215598e-11,3.63

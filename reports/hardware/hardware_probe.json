@@ -1,0 +1,602 @@
+{
+  "generated": "2026-11-12 23:33:43",
+  "note": "Random inputs and a placeholder loss: network compute only. Real training steps add data loading, augmentation and loss/assignment cost on top of these figures.",
+  "machine": {
+    "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "gpu_memory_total_mib": 4095,
+    "gpu_memory_free_at_start_mib": 3305,
+    "gpu_memory_budget_for_probe_mib": 3105,
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "cudnn": 91900,
+    "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "cpu_threads": 6,
+    "python": "3.11.9"
+  },
+  "models": [
+    {
+      "name": "WasteCNN (from scratch)",
+      "task": "classification",
+      "input": "64x64",
+      "parameters": 1175272,
+      "weights_mb_fp32": 4.5,
+      "training": [
+        {
+          "ms_per_step": 54.5,
+          "images_per_second": 2349.4,
+          "peak_allocated_mib": 1393,
+          "peak_reserved_mib": 1422,
+          "batch": 128,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 34.9,
+          "images_per_second": 3668.3,
+          "peak_allocated_mib": 583,
+          "peak_reserved_mib": 606,
+          "batch": 128,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 2.39,
+          "fps_network_only": 418.6
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 2.93,
+          "fps_network_only": 341.3
+        }
+      }
+    },
+    {
+      "name": "ResNet-18 classifier",
+      "task": "classification",
+      "input": "128x128",
+      "parameters": 11180616,
+      "weights_mb_fp32": 42.7,
+      "training": [
+        {
+          "ms_per_step": 63.8,
+          "images_per_second": 1003.4,
+          "peak_allocated_mib": 1864,
+          "peak_reserved_mib": 1880,
+          "batch": 64,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 39.8,
+          "images_per_second": 1607.6,
+          "peak_allocated_mib": 426,
+          "peak_reserved_mib": 488,
+          "batch": 64,
+          "precision": "fp16-amp"
+        },
+        {
+          "ms_per_step": 120.1,
+          "images_per_second": 1066.2,
+          "peak_allocated_mib": 2580,
+          "peak_reserved_mib": 2614,
+          "batch": 128,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 72.8,
+          "images_per_second": 1759.0,
+          "peak_allocated_mib": 679,
+          "peak_reserved_mib": 820,
+          "batch": 128,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 3.58,
+          "fps_network_only": 279.5
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 8.76,
+          "fps_network_only": 114.2
+        }
+      }
+    },
+    {
+      "name": "ResNet-18 classifier",
+      "task": "classification",
+      "input": "224x224",
+      "parameters": 11180616,
+      "weights_mb_fp32": 42.7,
+      "training": [
+        {
+          "ms_per_step": 184.4,
+          "images_per_second": 347.0,
+          "peak_allocated_mib": 2791,
+          "peak_reserved_mib": 2850,
+          "batch": 64,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 110.3,
+          "images_per_second": 580.1,
+          "peak_allocated_mib": 946,
+          "peak_reserved_mib": 1116,
+          "batch": 64,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 4.67,
+          "fps_network_only": 214.0
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 4.48,
+          "fps_network_only": 223.4
+        }
+      }
+    },
+    {
+      "name": "GoogLeNet classifier",
+      "task": "classification",
+      "input": "128x128",
+      "parameters": 5608104,
+      "weights_mb_fp32": 21.4,
+      "training": [
+        {
+          "ms_per_step": 84.2,
+          "images_per_second": 759.8,
+          "peak_allocated_mib": 1808,
+          "peak_reserved_mib": 1832,
+          "batch": 64,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 57.9,
+          "images_per_second": 1104.6,
+          "peak_allocated_mib": 732,
+          "peak_reserved_mib": 742,
+          "batch": 64,
+          "precision": "fp16-amp"
+        },
+        {
+          "ms_per_step": 162.1,
+          "images_per_second": 789.7,
+          "peak_allocated_mib": 2868,
+          "peak_reserved_mib": 2884,
+          "batch": 128,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 102.2,
+          "images_per_second": 1252.2,
+          "peak_allocated_mib": 1408,
+          "peak_reserved_mib": 1422,
+          "batch": 128,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 10.2,
+          "fps_network_only": 98.0
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 13.22,
+          "fps_network_only": 75.6
+        }
+      }
+    },
+    {
+      "name": "GoogLeNet classifier",
+      "task": "classification",
+      "input": "224x224",
+      "parameters": 5608104,
+      "weights_mb_fp32": 21.4,
+      "training": [
+        {
+          "ms_per_step": 237.3,
+          "images_per_second": 269.7,
+          "peak_allocated_mib": 3056,
+          "peak_reserved_mib": 3100,
+          "batch": 64,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 147.6,
+          "images_per_second": 433.5,
+          "peak_allocated_mib": 1968,
+          "peak_reserved_mib": 2006,
+          "batch": 64,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 10.13,
+          "fps_network_only": 98.7
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 15.31,
+          "fps_network_only": 65.3
+        }
+      }
+    },
+    {
+      "name": "WasteYOLO-R18 detector",
+      "task": "detection",
+      "input": "640x384",
+      "parameters": 14870680,
+      "weights_mb_fp32": 56.7,
+      "training": [
+        {
+          "ms_per_step": 171.1,
+          "images_per_second": 46.8,
+          "peak_allocated_mib": 3027,
+          "peak_reserved_mib": 3050,
+          "batch": 8,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 105.5,
+          "images_per_second": 75.8,
+          "peak_allocated_mib": 1018,
+          "peak_reserved_mib": 1108,
+          "batch": 8,
+          "precision": "fp16-amp"
+        },
+        {
+          "out_of_memory": true,
+          "batch": 16,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 201.5,
+          "images_per_second": 79.4,
+          "peak_allocated_mib": 1803,
+          "peak_reserved_mib": 2142,
+          "batch": 16,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 9.71,
+          "fps_network_only": 103.0
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 12.57,
+          "fps_network_only": 79.6
+        },
+        "cpu_fp32": {
+          "ms_per_frame": 124.31,
+          "fps_network_only": 8.0
+        }
+      }
+    },
+    {
+      "name": "WasteYOLO-R18 detector",
+      "task": "detection",
+      "input": "960x544",
+      "parameters": 14870680,
+      "weights_mb_fp32": 56.7,
+      "training": [
+        {
+          "ms_per_step": 180.9,
+          "images_per_second": 22.1,
+          "peak_allocated_mib": 3040,
+          "peak_reserved_mib": 3062,
+          "batch": 4,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 111.0,
+          "images_per_second": 36.0,
+          "peak_allocated_mib": 1097,
+          "peak_reserved_mib": 1214,
+          "batch": 4,
+          "precision": "fp16-amp"
+        },
+        {
+          "out_of_memory": true,
+          "batch": 8,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 209.4,
+          "images_per_second": 38.2,
+          "peak_allocated_mib": 1894,
+          "peak_reserved_mib": 2242,
+          "batch": 8,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 14.86,
+          "fps_network_only": 67.3
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 12.55,
+          "fps_network_only": 79.7
+        },
+        "cpu_fp32": {
+          "ms_per_frame": 251.68,
+          "fps_network_only": 4.0
+        }
+      }
+    },
+    {
+      "name": "WasteYOLO-R18 multi-task (det + instance masks + semantic)",
+      "task": "detection+segmentation",
+      "input": "640x384",
+      "parameters": 15565105,
+      "weights_mb_fp32": 59.4,
+      "training": [
+        {
+          "ms_per_step": 210.8,
+          "images_per_second": 37.9,
+          "peak_allocated_mib": 2986,
+          "peak_reserved_mib": 3030,
+          "batch": 8,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 131.3,
+          "images_per_second": 60.9,
+          "peak_allocated_mib": 1240,
+          "peak_reserved_mib": 1336,
+          "batch": 8,
+          "precision": "fp16-amp"
+        },
+        {
+          "out_of_memory": true,
+          "batch": 16,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 252.9,
+          "images_per_second": 63.3,
+          "peak_allocated_mib": 2223,
+          "peak_reserved_mib": 2516,
+          "batch": 16,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 12.43,
+          "fps_network_only": 80.4
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 17.66,
+          "fps_network_only": 56.6
+        },
+        "cpu_fp32": {
+          "ms_per_frame": 167.34,
+          "fps_network_only": 6.0
+        }
+      }
+    },
+    {
+      "name": "WasteYOLO-R18 multi-task (det + instance masks + semantic)",
+      "task": "detection+segmentation",
+      "input": "960x544",
+      "parameters": 15565105,
+      "weights_mb_fp32": 59.4,
+      "training": [
+        {
+          "ms_per_step": 223.7,
+          "images_per_second": 17.9,
+          "peak_allocated_mib": 2939,
+          "peak_reserved_mib": 2962,
+          "batch": 4,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 138.5,
+          "images_per_second": 28.9,
+          "peak_allocated_mib": 1289,
+          "peak_reserved_mib": 1472,
+          "batch": 4,
+          "precision": "fp16-amp"
+        },
+        {
+          "out_of_memory": true,
+          "batch": 8,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 261.8,
+          "images_per_second": 30.6,
+          "peak_allocated_mib": 2339,
+          "peak_reserved_mib": 2644,
+          "batch": 8,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 18.05,
+          "fps_network_only": 55.4
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 16.59,
+          "fps_network_only": 60.3
+        }
+      }
+    },
+    {
+      "name": "RetinaNet-R18-FPN detector",
+      "task": "detection",
+      "input": "640x384",
+      "parameters": 19916460,
+      "weights_mb_fp32": 76.0,
+      "training": [
+        {
+          "ms_per_step": 329.9,
+          "images_per_second": 24.2,
+          "peak_allocated_mib": 2736,
+          "peak_reserved_mib": 2824,
+          "batch": 8,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 202.4,
+          "images_per_second": 39.5,
+          "peak_allocated_mib": 1026,
+          "peak_reserved_mib": 1058,
+          "batch": 8,
+          "precision": "fp16-amp"
+        },
+        {
+          "ms_per_step": 696.6,
+          "images_per_second": 23.0,
+          "peak_allocated_mib": 3000,
+          "peak_reserved_mib": 3104,
+          "batch": 16,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 392.5,
+          "images_per_second": 40.8,
+          "peak_allocated_mib": 1776,
+          "peak_reserved_mib": 1896,
+          "batch": 16,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 17.5,
+          "fps_network_only": 57.2
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 13.55,
+          "fps_network_only": 73.8
+        },
+        "cpu_fp32": {
+          "ms_per_frame": 277.05,
+          "fps_network_only": 3.6
+        }
+      }
+    },
+    {
+      "name": "RetinaNet-R18-FPN detector",
+      "task": "detection",
+      "input": "960x544",
+      "parameters": 19916460,
+      "weights_mb_fp32": 76.0,
+      "training": [
+        {
+          "ms_per_step": 346.4,
+          "images_per_second": 11.5,
+          "peak_allocated_mib": 2677,
+          "peak_reserved_mib": 2772,
+          "batch": 4,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 212.9,
+          "images_per_second": 18.8,
+          "peak_allocated_mib": 1151,
+          "peak_reserved_mib": 1210,
+          "batch": 4,
+          "precision": "fp16-amp"
+        },
+        {
+          "out_of_memory": true,
+          "batch": 8,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 416.9,
+          "images_per_second": 19.2,
+          "peak_allocated_mib": 1834,
+          "peak_reserved_mib": 1924,
+          "batch": 8,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 32.4,
+          "fps_network_only": 30.9
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 20.5,
+          "fps_network_only": 48.8
+        }
+      }
+    },
+    {
+      "name": "Stream LSTM (2 layers, hidden 64)",
+      "task": "sequence",
+      "input": "T=60",
+      "parameters": 56905,
+      "weights_mb_fp32": 0.2,
+      "training": [
+        {
+          "ms_per_step": 3.2,
+          "images_per_second": 19693.5,
+          "peak_allocated_mib": 55,
+          "peak_reserved_mib": 62,
+          "batch": 64,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 5.3,
+          "images_per_second": 12175.6,
+          "peak_allocated_mib": 37,
+          "peak_reserved_mib": 58,
+          "batch": 64,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 0.42,
+          "fps_network_only": 2360.2
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 1.13,
+          "fps_network_only": 887.4
+        }
+      }
+    },
+    {
+      "name": "Conditional VAE (latent 64)",
+      "task": "generative",
+      "input": "64x64",
+      "parameters": 2208963,
+      "weights_mb_fp32": 8.4,
+      "training": [
+        {
+          "ms_per_step": 19.1,
+          "images_per_second": 6700.7,
+          "peak_allocated_mib": 464,
+          "peak_reserved_mib": 514,
+          "batch": 128,
+          "precision": "fp32"
+        },
+        {
+          "ms_per_step": 14.0,
+          "images_per_second": 9165.7,
+          "peak_allocated_mib": 200,
+          "peak_reserved_mib": 242,
+          "batch": 128,
+          "precision": "fp16-amp"
+        }
+      ],
+      "inference": {
+        "gpu_fp32": {
+          "ms_per_frame": 1.91,
+          "fps_network_only": 523.8
+        },
+        "gpu_fp16": {
+          "ms_per_frame": 2.79,
+          "fps_network_only": 358.9
+        }
+      }
+    }
+  ]
+}

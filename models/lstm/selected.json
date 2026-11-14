@@ -1,0 +1,29 @@
+{
+  "model": "lstm",
+  "weights": "lstm_seed20261112.pt",
+  "architecture": {
+    "cell": "lstm",
+    "hidden": 64,
+    "layers": 2,
+    "dropout": 0.2
+  },
+  "n_features": 24,
+  "class_names": [
+    "pet",
+    "pead",
+    "mixed_plastic_soft",
+    "ecal",
+    "metal",
+    "cardboard",
+    "mixed_plastic_rigid",
+    "pet_oleo"
+  ],
+  "windows": {
+    "input_len": 30,
+    "horizon": 10,
+    "stride": 1
+  },
+  "target": "plastic",
+  "standardizer": "standardizer.npz",
+  "chosen_by": "lowest validation composition error over the seeds"
+}

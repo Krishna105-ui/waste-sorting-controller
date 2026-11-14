@@ -1,0 +1,32 @@
+# Settings of the data-preparation stage (tools/prepare_data.py, "train.bat prepare").
+# Dataset locations and the seed come from configs/datasets.yaml.
+
+frames:
+  # Stored size of every frame, [width, height]. The raw frames are 1920x1080, so this is an exact
+  # halving. Training letterboxes these to 640x384; 960x540 leaves room for scale jitter.
+  size: [960, 540]
+  jpeg_quality: 92
+
+# Object crops for the classifiers, the baseline MLP and the VAE.
+crops:
+  dataset: sortwaste
+  size: 128            # stored side in pixels (square); models downsample to 64 or 32 as needed
+  margin: 0.10         # context added on every side, as a fraction of the longer box side
+  max_per_track: 4     # an object seen in 16 frames must not count 16 times
+  min_side_px: 24      # boxes with a shorter side (native 1080p pixels) are not cut
+
+# Dataset-card decisions 4.3 and 4.4. Both are rules, so the tool derives the affected frames
+# itself; the expected counts make the stage fail loudly if the data or the rule ever changes.
+decisions:
+  # A frame (same video, same frame number) listed in two splits stays only in the later one of
+  # train < val < test. The published test split is therefore never touched.
+  drop_frames_listed_in_two_splits: true
+  # A frame stored twice inside one split (a "-2" copy with a second annotation) is used once:
+  # the copy without the suffix stays.
+  drop_repeated_copies_within_a_split: true
+  # Training frames that show an object (track) which is also visible in val or test are removed.
+  drop_train_frames_sharing_a_track: true
+  expected:
+    # train: 09_frame_003000 (also in test) + the two "-2" copies.  val: two frames also in test.
+    zerowaste_f: {frames_dropped: {train: 3, val: 2, test: 0}}
+    sortwaste: {frames_dropped: {train: 115, val: 0, test: 0}, tracks_in_two_splits: 140}

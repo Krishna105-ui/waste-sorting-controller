@@ -1,0 +1,38 @@
+# Dataset locations and layout.
+# Paths are relative to the repository root (the WasteSortingController folder).
+# The raw datasets are READ-ONLY inputs: no tool in this repository writes into them.
+# Everything derived from them goes to data/processed/ and data/splits/.
+
+seed: 20261112
+
+datasets:
+  zerowaste_f:
+    title: ZeroWaste-f
+    root: ../zerowaste-f-final/splits_final_deblurred
+    # 01_frame_001160.PNG  ->  video "01", frame 1160
+    # Two training files carry a "-2" suffix (09_frame_002000-2.PNG, 10_frame_030000-2.PNG): each is
+    # a second, differently annotated copy of the frame without the suffix (dataset card 4.4).
+    filename_pattern: '^(?P<video>\d+)_frame_(?P<frame>\d+)(?:-(?P<copy>\d+))?\.'
+    annotation_type: coco_instances_polygons
+    splits:
+      train: {images: train/data, coco: train/labels.json, sem_seg: train/sem_seg}
+      val:   {images: val/data,   coco: val/labels.json,   sem_seg: val/sem_seg}
+      test:  {images: test/data,  coco: test/labels.json,  sem_seg: test/sem_seg}
+
+  sortwaste:
+    title: SortWaste
+    root: ../dataset/dataset/splited_all_dataset
+    # 0008_0005_5.png  ->  video "0008", frame 5 (meaning of the trailing "_5" is not documented)
+    filename_pattern: '^(?P<video>\d+)_(?P<frame>\d+)_(?P<suffix>\d+)\.'
+    annotation_type: coco_boxes_with_track_ids
+    splits:
+      train: {images: train/images, coco: train/annotations/train_coco.json}
+      val:   {images: val/images,   coco: val/annotations/val_coco.json}
+      test:  {images: test/images,  coco: test/annotations/test_coco.json}
+    # The download also ships a YOLO-format copy of the labels (and of the test images only).
+    yolo_mirror:
+      root: ../dataset/dataset/splited_all_dataset_yolo
+      splits:
+        train: {labels: train/labels}
+        val:   {labels: val/labels}
+        test:  {labels: test/labels, images: test/images}

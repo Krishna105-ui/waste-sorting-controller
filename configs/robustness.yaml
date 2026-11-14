@@ -1,0 +1,14 @@
+# Stage "robustness" (tools/run_robustness.py): week 8. Test splits only; nothing is chosen here.
+# The models are the ones the stages "detect" and "classify" selected on validation.
+
+# Corruptions, applied to the full prepared frame (960x540) before it is shrunk for the detector,
+# and to the 128x128 crops for the classifier. Two levels each: noticeable and severe.
+corruptions:
+  brightness: [0.5, 1.5]      # factor on every pixel (under- and over-exposure)
+  blur: [1.5, 3.0]            # Gaussian sigma, in pixels of the image it is applied to (focus, motion)
+  noise: [8, 16]              # standard deviation in grey levels of 0-255 (sensor noise, low light)
+  jpeg: [30, 10]              # JPEG quality (a video link compressing hard)
+
+iou: 0.5                      # for the error breakdowns (recall by size, confusion)
+failure_frames: 4             # test frames with the most missed objects, drawn
+cross_dataset_streams: [plastic, cardboard, metal]   # coarse streams present in both datasets (configs/streams.yaml)

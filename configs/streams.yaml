@@ -1,0 +1,32 @@
+# Recycling streams for the quality-control module (wsc/quality_control/).
+# The coarse streams are those of the dataset card, section 5.6. "pet" is a finer stream added for
+# SortWaste: a PET line, where PET containers for edible oil (pet_oleo) count as contamination, the
+# reason the SortWaste authors keep them as a class of their own.
+# Purity here is COUNT purity (objects of the target stream / all objects). It is an image-based
+# proxy; mass purity cannot be measured from these datasets and is never reported (docs/DESIGN.md 7).
+
+# SortWaste films the mixed input belt of a sorting plant, so any stream is a share of a mixture:
+# "plastic" holds 74% of the training boxes (contaminants: cartons, metal, cardboard, 26%); "pet"
+# only 19%, which would put every window in alert.
+default_target:
+  sortwaste: plastic
+  zerowaste_f: cardboard
+
+streams:
+  sortwaste:
+    pet: [pet]
+    plastic: [pet, pead, mixed_plastic_soft, mixed_plastic_rigid, pet_oleo]
+    cardboard: [cardboard]
+    metal: [metal]
+    cartons: [ecal]
+  zerowaste_f:
+    plastic: [rigid_plastic, soft_plastic]
+    cardboard: [cardboard]
+    metal: [metal]
+
+# Purity is measured over windows of consecutive frames inside one scene (5 frames per second).
+window_frames: 25                  # 5 seconds
+# An alert is raised for a window whose contaminant share (1 - count purity) is above this value.
+# Set before any detector result, from the training split: 0.35 is about 1.35 times the average
+# contaminant share of the plastic stream (26%), i.e. "clearly dirtier than usual".
+alert_contaminant_share: 0.35

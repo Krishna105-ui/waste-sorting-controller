@@ -1,0 +1,59 @@
+{
+  "run": "wasteyolo_r18",
+  "kind": "yolo",
+  "weights": "wasteyolo_r18/best.pt",
+  "config": {
+    "batch_size": 16,
+    "momentum": 0.937,
+    "nesterov": true,
+    "warmup_epochs": 3,
+    "final_lr_fraction": 0.01,
+    "amp": true,
+    "ema_decay": 0.9999,
+    "clip_grad_norm": 10.0,
+    "eval_every": 5,
+    "eval_last": 10,
+    "conf": 0.001,
+    "nms_iou": 0.6,
+    "max_det": 100,
+    "augmentation": {
+      "enabled": true,
+      "scale": 0.5,
+      "translate": 0.1,
+      "flip_lr": 0.5,
+      "flip_ud": 0.5,
+      "brightness": 0.2,
+      "contrast": 0.2,
+      "saturation": 0.2
+    },
+    "kind": "yolo",
+    "epochs": 100,
+    "lr": 0.01,
+    "weight_decay": 0.0005,
+    "patience": 25,
+    "seed": 20261112,
+    "num_classes": 8,
+    "threads": 6
+  },
+  "class_names": [
+    "pet",
+    "pead",
+    "mixed_plastic_soft",
+    "ecal",
+    "metal",
+    "cardboard",
+    "mixed_plastic_rigid",
+    "pet_oleo"
+  ],
+  "canvas": [
+    640,
+    384
+  ],
+  "frame_size": [
+    960,
+    540
+  ],
+  "score_threshold": 0.7,
+  "val_map50_95": 0.33652983454483093,
+  "chosen_by": "best validation mAP@0.5:0.95; score threshold: lowest validation purity error"
+}

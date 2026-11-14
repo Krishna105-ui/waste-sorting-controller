@@ -1,0 +1,33 @@
+# Stage "learning" (tools/run_learning.py): week 3. CPU, NumPy only.
+# The seed comes from configs/datasets.yaml. The stage needs the PCA basis and the chosen baseline
+# setting written by the stage "fundamentals". Only the training and validation splits are used:
+# nothing in this stage looks at the test split.
+
+optimizers:
+  # A two-dimensional "ravine" f(w) = 1/2 (a1 w1^2 + a2 w2^2) on which the paths can be drawn.
+  # The learning rate must be inside every method's stability range for the steep direction:
+  # with curvature 50 and momentum 0.9 that is 0.04 for GD, 0.076 for momentum, 0.0271 for Nesterov.
+  # (A first trial with curvature 25 and learning rate 0.07 made Nesterov diverge: its limit was 0.054.)
+  quadratic: {curvatures: [1.0, 50.0], start: [-4.0, 1.5], lr: 0.025, momentum: 0.9, steps: 100, gradient_noise: 1.0}
+  # The baseline MLP of week 2 (its network, weight decay and class weighting), one run per optimizer,
+  # all from the same initial weights with the same learning rate. "gd" uses the whole training
+  # set for every step (one step per epoch); the others use the same sequence of minibatches.
+  task: {compared: [gd, sgd, momentum, nesterov], momentum: 0.9, batch_size: 64, epochs: 30}
+
+# Activation and initialization studies: one factor changes, everything else is fixed.
+studies:
+  hidden: [64, 64, 64, 64, 64]       # five hidden layers, deep enough for the signal to fade or not
+  lr: 0.005
+  momentum: 0.9
+  batch_size: 64
+  epochs: 15
+  probe_batch: 512                   # samples used to measure activations and gradients per layer
+  activations: [step, sigmoid, tanh, relu]      # all with Xavier initialization
+  initializers: [zeros, normal, xavier, he]     # all with ReLU
+
+hebbian: {lr: 0.0001, steps: 20000}             # on the centred 32x32 crops (3,072 inputs)
+competitive: {units: 8, lr: 0.05, epochs: 10}   # on six colour features of the crop centre
+error_correction: {classes: [pet, pead], epochs: 30, delta_lr: 0.002}
+rbm: {side: 16, hidden: 64, lr: 0.05, batch_size: 64, epochs: 20, cd_steps: 1}
+hopfield: {side: 16, loads: [2, 4, 6, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56], cues: 20, flip_fraction: 0.1}
+approximation: {hidden: [32, 32], train_points: 200, noise: 0.1, epochs: 3000, lr: 0.02, batch_size: 32}

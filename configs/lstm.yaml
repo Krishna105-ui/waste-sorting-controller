@@ -1,0 +1,22 @@
+# Stage "lstm" (tools/run_lstm.py): week 6. Stream monitor on SortWaste scenes (5 frames per second).
+# Input: per-frame features from the annotations (stream_frames.csv, written by "prepare").
+# The seed comes from configs/datasets.yaml; the target stream and alert rule from configs/streams.yaml.
+
+windows:
+  input_len: 30                    # 6 s of history
+  horizon: 10                      # forecast the next 2 s
+  stride: 1                        # every possible window (consecutive windows overlap)
+
+models:
+  lstm: {cell: lstm, hidden: 64, layers: 2, dropout: 0.2}     # 56,905 parameters (docs/DESIGN.md 3.6)
+  rnn: {cell: rnn, hidden: 64, layers: 1, dropout: 0.2}       # single-layer tanh RNN
+
+train:
+  epochs: 100
+  batch_size: 64
+  lr: 0.001
+  weight_decay: 0.0
+  plateau_patience: 5              # halve the learning rate after 5 epochs without a lower validation loss
+  patience: 15                     # stop after 15 epochs without a lower validation composition error
+  alert_weight: 1.0
+  seeds: 3                         # every model is trained with 3 seeds; the spread is reported

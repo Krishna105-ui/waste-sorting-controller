@@ -1,0 +1,17 @@
+{
+  "scene": "0008-1805",
+  "frames": 195,
+  "fps": 5.0,
+  "objects": 174,
+  "objects_per_class": {
+    "pet": 39,
+    "pead": 43,
+    "mixed_plastic_soft": 25,
+    "ecal": 45,
+    "metal": 5,
+    "cardboard": 5,
+    "mixed_plastic_rigid": 11,
+    "pet_oleo": 1
+  },
+  "source": "SortWaste test split, prepared 960x540 frames"
+}

@@ -1,0 +1,51 @@
+# Stage "detect" (tools/run_detect.py): week 5, PyTorch on the GPU. SortWaste, 8 classes.
+# Frames 960x540 (stage "prepare") are shrunk to 640x360 and placed in a 640x384 canvas.
+# The seed comes from configs/datasets.yaml.
+#
+# Selection rule: inside a run, the epoch with the best validation mAP@0.5:0.95 (EMA weights). The
+# detector kept is the run with the best validation mAP@0.5:0.95. The test split is evaluated once,
+# at the end, for every run; no decision uses it.
+
+data:
+  width: 640
+  threads: 6                       # JPEG decoding threads
+
+common:
+  batch_size: 16
+  momentum: 0.937
+  nesterov: true
+  warmup_epochs: 3
+  final_lr_fraction: 0.01          # cosine from lr down to lr x this
+  amp: true
+  ema_decay: 0.9999
+  clip_grad_norm: 10.0
+  eval_every: 5                    # validation mAP every 5 epochs ...
+  eval_last: 10                    # ... and every epoch of the last 10
+  conf: 0.001                      # score threshold for evaluation (COCO practice: keep nearly everything)
+  nms_iou: 0.6
+  max_det: 100                     # detections per image (COCO)
+  augmentation: {enabled: true, scale: 0.5, translate: 0.1, flip_lr: 0.5, flip_ud: 0.5,
+                 brightness: 0.2, contrast: 0.2, saturation: 0.2}
+
+models:
+  # Main model (docs/DESIGN.md 3.2): ImageNet-initialised ResNet-18 backbone, everything else new.
+  wasteyolo_r18: {kind: yolo, epochs: 100, lr: 0.01, weight_decay: 0.0005, patience: 25}
+  # Second architecture (3.3): anchor-based, focal loss. Half the batch (memory), so half the lr.
+  retinanet_r18: {kind: retina, epochs: 60, lr: 0.005, momentum: 0.9, weight_decay: 0.0001, batch_size: 8,
+                  patience: 20, nms_iou: 0.5}
+  # Rerun of the main model (experiment log D-02, approved 2026-11-15): wasteyolo_r18 stopped early at
+  # epoch 55 of 100 with its cosine schedule still near half the starting rate. Same network and
+  # settings, the schedule laid out over 60 epochs and no early stopping, so the rate decays fully.
+  # It is a separate run: the selection rule above picks among all runs on validation.
+  wasteyolo_r18_e60: {kind: yolo, epochs: 60, lr: 0.01, weight_decay: 0.0005, patience: 999}
+
+# Quality control on the test scenes (configs/streams.yaml): the detections of each model are
+# turned into count purity per window and compared with the same rule applied to the annotations.
+# The score threshold that decides which detections count is chosen on the validation scenes.
+quality_control:
+  score_thresholds: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+
+speed:
+  frames: 60                       # validation frames timed one at a time (after 10 warm-up frames)
+
+samples: 4                         # test frames drawn with ground truth and both detectors' boxes

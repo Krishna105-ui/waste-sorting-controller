@@ -1,0 +1,63 @@
+# Stage "classify" (tools/run_classify.py): week 4, PyTorch on the GPU.
+# Object crops of SortWaste, 8 classes (128x128 crops written by the stage "prepare").
+# The seed comes from configs/datasets.yaml.
+#
+# Selection rule: within every group of runs, the run with the best validation macro-F1 is kept,
+# and inside a run the epoch with the best validation macro-F1. The test split is evaluated once,
+# at the end, for the selected run of each architecture, and is never used for a decision.
+
+# Settings every run starts from; a run overrides only what it names.
+common:
+  epochs: 40
+  batch_size: 128
+  momentum: 0.9
+  nesterov: true
+  warmup_epochs: 2
+  label_smoothing: 0.1
+  class_weighting: balanced        # loss weights inversely proportional to the training class counts
+  augmentation: full               # full | geometric | none   (wsc/data/augment.py)
+  amp: true                        # float16 autocast and gradient scaling on the GPU
+  probe_crops: 3384                # training crops scored after every epoch (as many as val has)
+
+# WasteCNN, trained from scratch at 64x64. "reference" is the starting point of the ablations;
+# every ablation changes exactly one setting of it.
+wastecnn:
+  reference: {input_size: 64, lr: 0.05, weight_decay: 0.0005, batch_norm: true, dropout: 0.3, init: he}
+  # The reference is trained with these extra seeds as well, to measure how much a result moves
+  # from the seed alone; an ablation that moves less than that is not read as an effect.
+  repeat_seeds: 2
+  ablations:
+    no_batch_norm: {batch_norm: false}
+    no_dropout: {dropout: 0.0}
+    dropout_0.5: {dropout: 0.5}
+    no_weight_decay: {weight_decay: 0.0}
+    weight_decay_0.005: {weight_decay: 0.005}
+    no_augmentation: {augmentation: none}
+    geometric_augmentation_only: {augmentation: geometric}
+    lr_0.01: {lr: 0.01}
+    lr_0.2: {lr: 0.2}
+    xavier_init: {init: xavier}
+    no_class_weighting: {class_weighting: none}
+
+# Fine-tuned from ImageNet weights (models/pretrained/, tools/download_weights.py), every layer
+# trained, at 128x128. The learning rate is chosen on validation from the grid.
+pretrained:
+  resnet18: {input_size: 128, epochs: 30, weight_decay: 0.0001, lr_grid: [0.003, 0.01, 0.03]}
+  googlenet: {input_size: 128, epochs: 30, weight_decay: 0.0001, lr_grid: [0.003, 0.01, 0.03]}
+
+# Control for transfer learning: ResNet-18 with the same settings but random initial weights.
+scratch:
+  resnet18: {input_size: 128, epochs: 30, weight_decay: 0.0005, lr: 0.05}
+
+# Evaluation of the selected runs.
+evaluation:
+  bootstrap: 2000                  # resamples of whole objects for the 95% intervals
+  imagenet_check_crops: 8          # validation crops shown with the top ImageNet labels (weights loaded correctly?)
+
+# 2D feature maps of the trained WasteCNN and the first-layer filters of the networks.
+feature_maps: {crops: 3, channels_per_stage: 8}
+
+# 3D convolution over consecutive frames of one validation scene (5 frames per second).
+conv3d:
+  frames: 8                        # consecutive frames taken from the start of the scene
+  downsample: 4                    # 960x540 -> 240x135 grey

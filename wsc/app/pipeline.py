@@ -1,0 +1,187 @@
+"""The application's processing chain, one frame at a time:
+
+    frame -> detector -> tracker -> stream monitor (purity window, alert, LSTM forecast) -> drawing
+
+Everything is loaded from what the training stages chose and saved (models/<stage>/selected.json),
+so the application never re-decides a threshold: the detector's score threshold is the one chosen on
+validation by the stage "detect" (lowest purity error), the forecaster is the LSTM seed chosen on
+validation by the stage "lstm".
+
+Frames of any size are shrunk to fit a 640x384 canvas (the training canvas), centred, grey bands;
+boxes are mapped back to the frame's own pixels.
+"""
+from __future__ import annotations
+
+import time
+from collections import deque
+from pathlib import Path
+
+import cv2
+import numpy as np
+import torch
+import yaml
+
+from ..core import REPO, read_json
+from ..data.augment import normalize
+from ..data.detection import PAD_GREY
+from ..models.detection import RetinaNet, WasteYOLO, decode_retina, decode_yolo, retina_anchors
+from ..models.sequence import StreamForecaster
+from ..quality_control.purity import stream_class_ids
+from ..quality_control.tracker import IoUTracker
+
+CANVAS = (640, 384)                         # width, height
+PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+
+
+def bgr(hex_colour):
+    h = hex_colour.lstrip("#")
+    return int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16)
+
+
+class Detector:
+    def __init__(self, device, model_dir=None, precision="fp16", score_threshold=None):
+        model_dir = Path(model_dir or REPO / "models" / "detect")
+        sel = read_json(model_dir / "selected.json")
+        self.kind, self.class_names = sel["kind"], sel["class_names"]
+        self.score_threshold = float(score_threshold if score_threshold is not None else sel["score_threshold"])
+        self.nms_iou = float(sel["config"]["nms_iou"])
+        nc = len(self.class_names)
+        self.model = WasteYOLO(nc) if self.kind == "yolo" else RetinaNet(nc)
+        state = torch.load(model_dir / sel["weights"], map_location="cpu", weights_only=True)
+        self.model.load_state_dict(state["model"])
+        self.device = device
+        self.model = self.model.to(device).eval()
+        self.amp = precision == "fp16" and device.type == "cuda"
+        self.anchors = None
+        self.run = sel["run"]
+        self.weights_mib = (model_dir / sel["weights"]).stat().st_size / 2**20
+
+    @torch.no_grad()
+    def __call__(self, frame_bgr):
+        h, w = frame_bgr.shape[:2]
+        scale = min(CANVAS[0] / w, CANVAS[1] / h)
+        nw, nh = int(round(w * scale)), int(round(h * scale))
+        px, py = (CANVAS[0] - nw) // 2, (CANVAS[1] - nh) // 2
+        small = cv2.cvtColor(cv2.resize(frame_bgr, (nw, nh), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
+        x = torch.full((1, 3, CANVAS[1], CANVAS[0]), PAD_GREY, device=self.device)
+        x[0, :, py:py + nh, px:px + nw] = torch.from_numpy(small).to(self.device).permute(2, 0, 1).float() / 255.0
+        with torch.autocast(self.device.type, dtype=torch.float16, enabled=self.amp):
+            out = self.model(normalize(x))
+        if self.kind == "yolo":
+            boxes, scores, classes = decode_yolo(out, self.model.nc, self.model.reg_max, conf=self.score_threshold,
+                                                 iou=self.nms_iou)[0]
+        else:
+            if self.anchors is None:
+                self.anchors = retina_anchors(out["shapes"], device=self.device)
+            boxes, scores, classes = decode_retina(out, self.anchors, conf=self.score_threshold, iou=self.nms_iou)[0]
+        boxes = boxes.float().cpu().numpy()
+        boxes[:, [0, 2]] = ((boxes[:, [0, 2]] - px) / scale).clip(0, w)
+        boxes[:, [1, 3]] = ((boxes[:, [1, 3]] - py) / scale).clip(0, h)
+        return boxes, scores.float().cpu().numpy(), classes.cpu().numpy()
+
+
+class Forecaster:
+    """The LSTM chosen by the stage "lstm", fed with the same 24 features per frame."""
+
+    def __init__(self, device, model_dir=None):
+        model_dir = Path(model_dir or REPO / "models" / "lstm")
+        sel = read_json(model_dir / "selected.json")
+        a = sel["architecture"]
+        self.model = StreamForecaster(sel["n_features"], len(sel["class_names"]), a["hidden"], a["layers"], a["dropout"],
+                                      a["cell"])
+        self.model.load_state_dict(torch.load(model_dir / sel["weights"], map_location="cpu", weights_only=True))
+        self.model = self.model.to(device).eval()
+        st = np.load(model_dir / sel["standardizer"])
+        self.mean, self.std, self.n = st["mean"], st["std"], int(st["n_scaled"])
+        self.input_len, self.horizon = int(sel["windows"]["input_len"]), int(sel["windows"]["horizon"])
+        self.device = device
+
+    @torch.no_grad()
+    def __call__(self, features):
+        x = np.array(features, dtype=np.float64)
+        x[:, :self.n] = (x[:, :self.n] - self.mean) / self.std
+        out = self.model(torch.as_tensor(x[None], dtype=torch.float32, device=self.device))
+        return out["composition"].softmax(-1)[0].cpu().numpy(), float(torch.sigmoid(out["alert"])[0])
+
+
+class StreamMonitor:
+    """Count purity over the last `window` frames, the alert rule, and the forecast of the next frames."""
+
+    def __init__(self, class_names, target=None, forecaster=None):
+        cfg = yaml.safe_load((REPO / "configs" / "streams.yaml").read_text(encoding="utf-8"))
+        self.class_names = class_names
+        self.target = target or cfg["default_target"]["sortwaste"]
+        self.target_ids = stream_class_ids(cfg["streams"]["sortwaste"], class_names, self.target)
+        self.window = int(cfg["window_frames"])
+        self.alert_share = float(cfg["alert_contaminant_share"])
+        self.history = deque(maxlen=self.window)
+        self.features = deque(maxlen=forecaster.input_len if forecaster else 1)
+        self.forecaster = forecaster
+
+    def update(self, classes, new_classes):
+        n = len(self.class_names)
+        counts = np.bincount(np.asarray(classes, int), minlength=n).astype(np.float64)
+        new = np.bincount(np.asarray(new_classes, int), minlength=n).astype(np.float64)
+        self.history.append(counts)
+        total = counts.sum()
+        self.features.append(np.concatenate([counts, new, counts / total if total else np.zeros(n)]))
+        summed = np.sum(self.history, axis=0)
+        purity = float(summed[self.target_ids].sum() / summed.sum()) if summed.sum() else float("nan")
+        out = {"objects": int(total), "purity_window": purity, "window_full": len(self.history) == self.window,
+               "alert": bool(not np.isnan(purity) and (1 - purity) > self.alert_share),
+               "forecast_purity": float("nan"), "forecast_alert_probability": float("nan")}
+        if self.forecaster and len(self.features) == self.forecaster.input_len:
+            comp, p_alert = self.forecaster(list(self.features))
+            out["forecast_purity"] = float(comp[self.target_ids].sum())
+            out["forecast_alert_probability"] = p_alert
+        return out
+
+
+class Pipeline:
+    def __init__(self, device, detect_dir=None, lstm_dir=None, precision="fp16", target=None, score_threshold=None):
+        self.detector = Detector(device, detect_dir, precision, score_threshold)
+        names = self.detector.class_names
+        lstm_ok = Path(lstm_dir or REPO / "models" / "lstm", "selected.json").exists()
+        self.forecaster = Forecaster(device, lstm_dir) if lstm_ok else None
+        self.tracker = IoUTracker(len(names))
+        self.monitor = StreamMonitor(names, target, self.forecaster)
+        self.class_names = names
+        self.frame_index = -1
+        self.timing = []
+
+    def process(self, frame_bgr):
+        t0 = time.perf_counter()
+        self.frame_index += 1
+        boxes, scores, classes = self.detector(frame_bgr)
+        t1 = time.perf_counter()
+        before = self.tracker.next_id
+        ids = self.tracker.update(boxes, scores, classes)
+        new_classes = classes[ids >= before]
+        state = self.monitor.update(classes, new_classes)
+        t2 = time.perf_counter()
+        self.timing.append({"detector_ms": 1000 * (t1 - t0), "track_monitor_ms": 1000 * (t2 - t1)})
+        return {"frame": self.frame_index, "boxes": boxes, "scores": scores, "classes": classes, "track_ids": ids,
+                "new_classes": new_classes, **state}
+
+    def draw(self, frame_bgr, result):
+        img = frame_bgr.copy()
+        s = max(1.0, img.shape[1] / 960)
+        for b, sc, c, t in zip(result["boxes"], result["scores"], result["classes"], result["track_ids"]):
+            colour = bgr(PALETTE[int(c) % len(PALETTE)])
+            x1, y1, x2, y2 = map(int, b)
+            cv2.rectangle(img, (x1, y1), (x2, y2), colour, max(1, int(2 * s)))
+            label = f"{self.class_names[int(c)]} #{int(t)} {sc:.2f}"
+            cv2.putText(img, label, (x1 + 2, max(12, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45 * s, colour, max(1, int(s)))
+        bar_h = int(34 * s)
+        cv2.rectangle(img, (0, 0), (img.shape[1], bar_h), (30, 30, 30), -1)
+        p = result["purity_window"]
+        text = (f"{self.monitor.target} purity (last {self.monitor.window} frames): "
+                + ("--" if np.isnan(p) else f"{100 * p:.0f}%")
+                + (f"   forecast next 2 s: {100 * result['forecast_purity']:.0f}%" if not np.isnan(result["forecast_purity"]) else "")
+                + f"   objects counted: {sum(self.tracker.counts())}")
+        cv2.putText(img, text, (int(8 * s), int(23 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s, (255, 255, 255), max(1, int(s)))
+        if result["alert"]:
+            cv2.rectangle(img, (0, bar_h), (img.shape[1], 2 * bar_h), (40, 40, 200), -1)
+            cv2.putText(img, f"CONTAMINATION ALERT: contaminants above {100 * self.monitor.alert_share:.0f}% of objects",
+                        (int(8 * s), int(bar_h + 23 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s, (255, 255, 255), max(1, int(s)))
+        return img

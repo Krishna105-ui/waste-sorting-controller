@@ -1,0 +1,341 @@
+{
+  "generated": "2026-11-13 13:51:39",
+  "seed": 20261112,
+  "limit": 0,
+  "frame_size": [
+    960,
+    540
+  ],
+  "jpeg_quality": 92,
+  "datasets": {
+    "zerowaste_f": {
+      "title": "ZeroWaste-f",
+      "class_names": [
+        "rigid_plastic",
+        "cardboard",
+        "metal",
+        "soft_plastic"
+      ],
+      "has_polygons": true,
+      "decisions": {
+        "frames_listed_in_two_splits": 3,
+        "repeated_copies_within_a_split": 2,
+        "tracks_in_two_splits": 0,
+        "tracks_shared_val_test": 0,
+        "tracks_shared_with_train_after_drop": 0
+      },
+      "splits": {
+        "train": {
+          "official_images": 3002,
+          "frames_kept": 2999,
+          "frames_dropped": 3,
+          "dropped_examples": [
+            [
+              "09_frame_002000-2",
+              "second copy of 09_frame_002000 in the same split"
+            ],
+            [
+              "09_frame_003000",
+              "same video frame is also listed in test"
+            ],
+            [
+              "10_frame_030000-2",
+              "second copy of 10_frame_030000 in the same split"
+            ]
+          ],
+          "objects": 17991,
+          "objects_per_class": [
+            1127,
+            11938,
+            259,
+            4667
+          ],
+          "tracks_per_class": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "boxes_clipped_to_image": 0,
+          "objects_dropped_degenerate_box": 0,
+          "objects_with_unknown_category": 0,
+          "stored_boxes_replaced_iou_below_0.9": 124,
+          "objects_without_valid_polygon": 0
+        },
+        "val": {
+          "official_images": 572,
+          "frames_kept": 570,
+          "frames_dropped": 2,
+          "dropped_examples": [
+            [
+              "01_frame_049000",
+              "same video frame is also listed in test"
+            ],
+            [
+              "03_frame_049000",
+              "same video frame is also listed in test"
+            ]
+          ],
+          "objects": 3673,
+          "objects_per_class": [
+            323,
+            2353,
+            60,
+            937
+          ],
+          "tracks_per_class": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "boxes_clipped_to_image": 0,
+          "objects_dropped_degenerate_box": 0,
+          "objects_with_unknown_category": 0,
+          "stored_boxes_replaced_iou_below_0.9": 40,
+          "objects_without_valid_polygon": 0
+        },
+        "test": {
+          "official_images": 929,
+          "frames_kept": 929,
+          "frames_dropped": 0,
+          "dropped_examples": [],
+          "objects": 5077,
+          "objects_per_class": [
+            315,
+            3449,
+            63,
+            1250
+          ],
+          "tracks_per_class": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "boxes_clipped_to_image": 0,
+          "objects_dropped_degenerate_box": 0,
+          "objects_with_unknown_category": 0,
+          "stored_boxes_replaced_iou_below_0.9": 29,
+          "objects_without_valid_polygon": 0
+        }
+      },
+      "figures": {
+        "labels": "check_labels_zerowaste_f.jpg",
+        "sem_seg": "check_semseg_zerowaste_f.jpg"
+      }
+    },
+    "sortwaste": {
+      "title": "SortWaste",
+      "class_names": [
+        "pet",
+        "pead",
+        "mixed_plastic_soft",
+        "ecal",
+        "metal",
+        "cardboard",
+        "mixed_plastic_rigid",
+        "pet_oleo"
+      ],
+      "has_polygons": false,
+      "decisions": {
+        "frames_listed_in_two_splits": 0,
+        "repeated_copies_within_a_split": 0,
+        "tracks_in_two_splits": 140,
+        "tracks_shared_val_test": 13,
+        "tracks_shared_with_train_after_drop": 0
+      },
+      "splits": {
+        "train": {
+          "official_images": 3705,
+          "frames_kept": 3590,
+          "frames_dropped": 115,
+          "dropped_examples": [
+            [
+              "0008_0989_5",
+              "shows 1 object(s) also visible in val"
+            ],
+            [
+              "0008_0990_5",
+              "shows 2 object(s) also visible in val"
+            ],
+            [
+              "0008_0991_5",
+              "shows 2 object(s) also visible in val"
+            ],
+            [
+              "0008_0992_5",
+              "shows 4 object(s) also visible in val"
+            ],
+            [
+              "0008_0993_5",
+              "shows 5 object(s) also visible in val"
+            ]
+          ],
+          "objects": 59911,
+          "objects_per_class": [
+            11524,
+            16250,
+            8845,
+            13230,
+            911,
+            1464,
+            6894,
+            793
+          ],
+          "tracks_per_class": [
+            728,
+            1028,
+            570,
+            854,
+            60,
+            93,
+            443,
+            48
+          ],
+          "boxes_clipped_to_image": 0,
+          "objects_dropped_degenerate_box": 0,
+          "objects_with_unknown_category": 0,
+          "stored_boxes_replaced_iou_below_0.9": 0,
+          "objects_without_valid_polygon": 0
+        },
+        "val": {
+          "official_images": 780,
+          "frames_kept": 780,
+          "frames_dropped": 0,
+          "dropped_examples": [],
+          "objects": 13065,
+          "objects_per_class": [
+            2108,
+            4972,
+            1443,
+            2552,
+            277,
+            425,
+            1120,
+            168
+          ],
+          "tracks_per_class": [
+            132,
+            325,
+            96,
+            173,
+            19,
+            28,
+            71,
+            10
+          ],
+          "boxes_clipped_to_image": 0,
+          "objects_dropped_degenerate_box": 0,
+          "objects_with_unknown_category": 0,
+          "stored_boxes_replaced_iou_below_0.9": 0,
+          "objects_without_valid_polygon": 0
+        },
+        "test": {
+          "official_images": 776,
+          "frames_kept": 776,
+          "frames_dropped": 0,
+          "dropped_examples": [],
+          "objects": 12618,
+          "objects_per_class": [
+            2722,
+            3269,
+            1817,
+            3026,
+            215,
+            207,
+            1230,
+            132
+          ],
+          "tracks_per_class": [
+            178,
+            217,
+            120,
+            204,
+            16,
+            14,
+            81,
+            9
+          ],
+          "boxes_clipped_to_image": 0,
+          "objects_dropped_degenerate_box": 0,
+          "objects_with_unknown_category": 0,
+          "stored_boxes_replaced_iou_below_0.9": 0,
+          "objects_without_valid_polygon": 0
+        }
+      },
+      "figures": {
+        "labels": "check_labels_sortwaste.jpg",
+        "crops": "check_crops_sortwaste.jpg"
+      },
+      "crops": {
+        "size": 128,
+        "margin": 0.1,
+        "max_per_track": 4,
+        "min_side_px": 24,
+        "channel_order": "RGB",
+        "boxes_skipped_shorter_than_min_side": 0,
+        "tracks": {
+          "train": 3824,
+          "val": 854,
+          "test": 839
+        },
+        "tracks_without_any_crop": {
+          "train": 0,
+          "val": 0,
+          "test": 0
+        },
+        "total": {
+          "train": 15225,
+          "val": 3384,
+          "test": 3314
+        },
+        "per_class": {
+          "train": [
+            2901,
+            4095,
+            2266,
+            3398,
+            239,
+            370,
+            1764,
+            192
+          ],
+          "val": [
+            519,
+            1290,
+            383,
+            683,
+            76,
+            110,
+            283,
+            40
+          ],
+          "test": [
+            708,
+            855,
+            472,
+            802,
+            64,
+            53,
+            324,
+            36
+          ]
+        }
+      },
+      "stream": {
+        "rows": 5146,
+        "scenes": 28,
+        "scene_len_min": 21,
+        "scene_len_median": 195,
+        "scene_len_max": 195,
+        "scenes_per_split": {
+          "train": 20,
+          "val": 4,
+          "test": 4
+        }
+      }
+    }
+  },
+  "seconds": 100.1
+}
