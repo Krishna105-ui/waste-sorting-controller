@@ -234,7 +234,8 @@ Tkinter window (`docs/DESIGN.md` 4.1).
 
 ## Next steps
 
-1. The student starts `train.bat` in a Command Prompt window (about 4.5 hours, see above).
+1. Paused on 2026-11-15 at the student's request: the run starts when the student says CONTINUE. The
+   student then starts `train.bat` in a Command Prompt window (about 4.5 hours, see above).
 2. While it runs: check each stage as it finishes (figures by eye, report sentences against the
    numbers, artifact tests) and write the log entries D-02, segmentation, VAE, evaluation and
    robustness. Meanwhile, no GPU work: drafts of the technical report, model card, user guide and
