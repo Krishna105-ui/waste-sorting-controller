@@ -595,7 +595,8 @@ gain 0.080 macro-F1 from dropping class weighting (C-02, C-04). The generated re
 samples helped"; on 2026-11-16 its wording was corrected in `tools/run_vae.py` and the report was
 rebuilt from the saved `results.json` (no number changed).
 **Open.** A control run with copies of the real rare crops in place of the samples (same counts, so
-the same loss weights) would separate the content of the samples from the reweighting. About 15
+the same loss weights) would separate the content of the samples from the reweighting (Wrong, found on 2026-11-16:
+copies keep each real image's effective weight; V-02 uses a reweighting control instead.) About 15
 minutes of GPU time plus a small code change; needs the student's approval.
 
 ## E-01: end-to-end evaluation of the application chain (2026-11-16)
@@ -647,3 +648,97 @@ not carry to another line without new training data. The metal row explains the 
 E-01: metal is mostly missed or taken for `ecal`. A per-class threshold would help only partly: even at
 the threshold that is best on test (an optimistic bound), metal F1 is 0.279, recall 0.260
 (`reports/detect/` section 3).
+
+## V-02: the reweighting control of the rare-class study (planned 2026-11-16)
+
+**Question.** V-01 found that adding VAE samples raised test macro-F1 by 0.067, but adding them also
+lowers the balanced loss weight of every real rare-class crop. Is the gain the samples' content or
+the reweighting?
+**Design correction.** The student approved "copies of the real rare crops instead of samples". On
+writing it I found that copies do not reproduce the reweighting: each copied crop has half the
+weight but is seen twice, so the effective weight of every real image is unchanged. The control that
+matches the reweighting exactly is a run on the real crops only with each rare class's weight
+scaled by n / (n + s) (n real, s synthetic crops; 0.5 here). It costs the same; it is used instead,
+and the student is told.
+**Setup** (fixed before the run). `tools/run_vae.py`, variant "real only, rare-class weights as with
+samples", same seeds, settings and test crops as V-01; `wsc/train/classifier.py` gained an optional
+per-class weight scale (unset for every other run). Finished V-01 runs with an unchanged
+configuration are not trained again. Readings generated from the paired intervals: samples minus
+control (the samples' content at equal weighting), control minus real only (the reweighting alone).
+**Result** (run 2026-11-16, 00:42 to 00:54; the four V-01 runs were reused, two control runs trained).
+
+| seed | real only | real + VAE samples | control | samples minus control (95% interval) | control minus real only |
+|---|---|---|---|---|---|
+| 20261112 | 0.478 | 0.543 | 0.542 | +0.001 (-0.026 to +0.027) | +0.064 (+0.036 to +0.092) |
+| 20261113 | 0.466 | 0.534 | 0.560 | -0.026 (-0.056 to +0.006) | +0.093 (+0.057 to +0.125) |
+
+Test macro-F1 per crop. Per class the picture is mixed (metal F1 0.40 / 0.43 with samples against 0.34 /
+0.34 for the control; cardboard and pet_oleo the other way), on 16, 14 and 9 test objects.
+**Reading.** At equal weighting of the real crops the VAE samples add nothing measurable; lowering
+the rare classes' loss weight alone gives the whole gain of V-01. This agrees with V-01's
+conditional check (samples recognised at chance level) and with C-02 / C-04 (this network gains from
+less class weighting). The VAE is kept as the course's generative component with a visualised
+latent space; it is not claimed to help the classifier.
+
+## Q-01: quality-control settings chosen on validation (planned 2026-11-16)
+
+**Question.** Candidates (a) to (c) of 2026-11-16, approved by the student: can per-class score
+thresholds, a better tracker and a forecaster trained on detector features fix the weaknesses E-01
+found (0 of 16 metal objects counted, +43% over-count, LSTM worse than persistence on detections)?
+**Setup** (fixed before the run; `configs/qc.yaml`, new stage `qc`, `tools/run_qc.py`). The selected
+detector's detections on every SortWaste frame, made once by the application's detector code down
+to score 0.05. All choices on the 4 validation scenes; the test scenes are scored once afterwards.
+- (b) Per class, the threshold (0.05 to 0.90) with the best validation F1 at IoU 0.5. Rule: replaces
+  the single threshold 0.7 if the validation purity error (5 s windows) is not higher.
+- (a) Diagnosis first: the tracker on the annotated boxes (control), the share of boxes duplicated
+  under another class, and the count error split into broken tracks, tracks on nothing and missed
+  objects. Then 48 combinations (class-agnostic NMS off / 0.7 / 0.5, motion prediction off / on,
+  max_age 2 / 5, iou_match 0.3 / 0.1, min_hits 2 / 3). Rule: lowest validation count error, ties to
+  the fewest changes from the default.
+- (c) The stage-"lstm" LSTM, unchanged architecture and training settings, 3 seeds, trained on
+  features made from the detections with the chosen settings (targets from the annotations). Rule:
+  the application uses it if its validation purity error on detector features is lower than the
+  annotation-trained LSTM's. Caveat known in advance: the detector is better on its own training
+  frames, so these features are cleaner than at run time; the stage measures by how much.
+The application and the stage `evaluate` read the result (`models/qc/selected.json`).
+**Result** (run 2026-11-16, 00:56 to 00:59, then `evaluate` to 01:00; `reports/qc/`, `reports/benchmarks/`).
+By the rules, all three changes were adopted; the test scenes show what each one does.
+
+| | before (E-01) | after (Q-01, test) |
+|---|---|---|
+| (b) thresholds | single 0.7 | per class: pet 0.55, pead 0.15, mixed_plastic_soft 0.2, ecal 0.65, metal 0.05, cardboard 0.05, mixed_plastic_rigid 0.35, pet_oleo 0.4 |
+| window purity error (points) | 4.99 (bias -3.2) | **3.96** (bias +2.3) |
+| contamination alerts (4 due) | 10 raised, **4 found** | 2 raised, **1 found** |
+| (a) tracker | default | cross-class duplicates dropped above IoU 0.7, motion on, max_age 2, iou_match 0.3, min_hits 3 |
+| objects counted (839 annotated) | 1,199 (+43%) | 699 (-17%) |
+| `metal` counted (16 annotated) | 0 | 0 |
+| unique-object purity, mean gap to annotated | 3.0 points | 4.3 points |
+| (c) purity error of the 2 s forecast on detections | LSTM 11.39, persistence 8.23 | LSTM trained on detections **7.83**, persistence 7.83, LSTM trained on annotations 10.91 |
+
+**Reading.**
+- (b) The per-class thresholds make the purity estimate more accurate but shift its bias from
+  under- to over-estimating purity, so contamination alerts are raised less: 1 of 4 due alerts on
+  test, 1 of 3 on validation (all of them with the single threshold). The rule, fixed before the
+  run, looked at purity error only; it did not weigh alerts. This is the same trade as C-04.
+- (a) Diagnosis on validation: the tracker breaks tracks even on the *annotated* boxes (2,269
+  counted for 866 objects with the default settings). The same object overlaps itself between
+  consecutive frames with a median IoU of 0.25 (59% of 12,199 pairs below the matching IoU 0.3): at
+  5 frames per second the belt moves an object about half its size per frame. Motion prediction
+  helps little (2,035 on the annotated boxes), because a track needs one IoU link before it has a
+  velocity. The chosen settings reach a near-right total mainly through `min_hits` 3, which drops
+  short tracks: on validation 318 broken tracks and 44 tracks on nothing against 391 missed
+  objects, i.e. errors that cancel. 7.1% of the counted boxes duplicate a higher-scoring box of
+  another class.
+- Metal: at threshold 0.05 the detector keeps 189 metal boxes on the validation frames (149 after
+  the cross-class rule), but of the 128 tracks holding one, 108 are too short to count (typically 1
+  metal detection each), 19 are counted as another class by the score vote, 1 as metal. The metal
+  problem is a tracking problem first (scratchpad scripts, validation only).
+- (c) Retraining on detector features removes most of the damage the detector's errors did to the
+  annotation-trained LSTM (10.91 to 7.83 points) but only ties persistence on test (better on
+  validation, 7.34 against 9.00), and its alert F1 on test is 0. The detector's pooled F1 is 0.95 on
+  its own training frames against 0.56 to 0.60 on new ones, so the forecaster trains on far cleaner
+  inputs than it meets.
+**Open** (each needs the student's decision): whether the application should keep the per-class
+thresholds (better purity estimate) or return to the single threshold (all due alerts raised);
+a tracker that compensates the belt's motion (one shift per frame for all objects, estimated from
+the frame) instead of per-track IoU, which the diagnosis points to.

@@ -27,7 +27,7 @@ if %ERRORLEVEL% neq 0 exit /b 1
 if not exist "reports\.stages" mkdir "reports\.stages"
 
 rem Pipeline stages, in execution order. "train.bat" runs these.
-set "STAGES=audit prepare fundamentals learning classify detect segment lstm vae evaluate robustness"
+set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness"
 rem Stages that run only when named, e.g. "train.bat probe".
 set "OPTIONAL_STAGES=smoke probe"
 
@@ -157,6 +157,11 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_lstm.py"
 exit /b %ERRORLEVEL%
 
+:stage_qc
+rem quality-control settings chosen on validation: per-class thresholds, tracker, LSTM on detections -^> reports\qc\
+%WSC_PYTHON% "tools\run_qc.py"
+exit /b %ERRORLEVEL%
+
 :stage_vae
 rem GPU: conditional VAE, samples, latent space, rare-class study -^> reports\vae\
 %WSC_PYTHON% "tools\run_vae.py"
@@ -206,6 +211,8 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_lstm.py" --smoke
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\run_qc.py" --smoke
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\run_vae.py" --smoke
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_vae.py" --smoke
@@ -239,6 +246,8 @@ echo                    ~2.5 hours (145 min measured), resumable -^> reports\cla
 echo     detect         GPU: WasteYOLO-R18 and RetinaNet-R18, quality control, ~4.5 hours -^> reports\detect\
 echo     segment        GPU: multi-task WasteYOLO-R18 on ZeroWaste-f, ~2.5 hours -^> reports\segment\
 echo     lstm           CPU: stream monitor (LSTM, tanh RNN, baselines), ~2 min -^> reports\lstm\
+echo     qc             quality-control settings chosen on validation (thresholds per class, tracker,
+echo                    LSTM on detector features), ~5 min -^> reports\qc\, models\qc\
 echo     vae            GPU: conditional VAE and the rare-class study, ~30 min -^> reports\vae\
 echo     evaluate       the whole chain on the test scenes: speed, counting, ~15 min -^> reports\benchmarks\
 echo     robustness     GPU: corruptions, another plant, error analysis, ~10 min -^> reports\robustness\

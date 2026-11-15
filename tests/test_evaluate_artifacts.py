@@ -47,7 +47,13 @@ class EvaluateArtifactsTest(unittest.TestCase):
             return
         stored = read_json(DETECT / "selected.json")
         self.assertEqual(self.r["detector"], stored["run"])
-        self.assertEqual(self.r["score_threshold"], stored["score_threshold"])
+        qc_file = REPO / "models" / "qc" / "selected.json"
+        if qc_file.exists() and read_json(qc_file)["detector_run"] == stored["run"]:
+            qc = read_json(qc_file)
+            self.assertEqual(self.r["qc"], qc, "the chain must use the settings the stage qc chose")
+            self.assertEqual(self.r["thresholds"], qc["thresholds"])
+        else:
+            self.assertEqual(self.r["thresholds"], [stored["score_threshold"]] * len(self.r["class_names"]))
 
     def test_latency_figures_follow_from_the_stored_latencies(self):
         for b in self.r["speed"]:
@@ -89,7 +95,12 @@ class EvaluateArtifactsTest(unittest.TestCase):
             return
         if (REPO / "models" / "lstm" / "selected.json").exists():
             rows = {(f["features"], f["model"]) for f in self.r["forecast"]}
-            self.assertEqual(rows, {("annotations", "LSTM"), ("detections", "LSTM"), ("detections", "persistence")})
+            expected = {("annotations", "LSTM trained on annotations"), ("detections", "LSTM trained on annotations"),
+                        ("detections", "persistence")}
+            qc = self.r.get("qc")
+            if qc and read_json(REPO / qc["forecaster_dir"] / "selected.json").get("features") == "detections":
+                expected.add(("detections", "LSTM trained on detections"))
+            self.assertEqual(rows, expected)
             windows = {f["windows"] for f in self.r["forecast"]}
             self.assertEqual(len(windows), 1, "the three rows must be scored on the same windows")
 

@@ -41,12 +41,15 @@ train.bat classify      :: GPU: WasteCNN + ablations, ResNet-18 and GoogLeNet fi
 train.bat detect        :: GPU: WasteYOLO-R18 and RetinaNet-R18, purity and alerts -> reports\detect\         (about 4.5 hours)
 train.bat segment       :: GPU: multi-task WasteYOLO-R18 on ZeroWaste-f -> reports\segment\                   (about 2.5 hours)
 train.bat lstm          :: CPU: stream monitor, LSTM vs tanh RNN vs baselines -> reports\lstm\                (about 2 minutes)
+train.bat qc            :: quality-control settings chosen on validation: thresholds per class, tracker,
+                        :: LSTM on detector features                   -> reports\qc\, models\qc\            (about 3 minutes)
 train.bat vae           :: GPU: conditional VAE, rare-class study      -> reports\vae\                        (about 30 minutes)
-train.bat evaluate      :: the whole chain on the test scenes: speed, counting -> reports\benchmarks\         (about 15 minutes)
+train.bat evaluate      :: the whole chain on the test scenes: speed, counting -> reports\benchmarks\         (about 1 minute)
+train.bat robustness    :: GPU: corruptions, another plant, error analysis -> reports\robustness\            (about 5 minutes)
 train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
-test.bat                :: all unit tests (230; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (245; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished

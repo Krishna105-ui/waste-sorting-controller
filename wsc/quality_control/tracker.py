@@ -8,6 +8,10 @@ largest summed score over its detections (a vote, so one wrong frame does not re
 
 Box-only and greedy on purpose: on a belt the objects move a few pixels per frame in one
 direction, so overlap between consecutive frames is high and appearance features are not needed.
+
+With `motion=True` a track also keeps the box's change per frame (from its last two matches) and is
+matched by its box moved forward to the current frame, so a track that missed frames is still found
+where the belt has carried the object (candidate (a), stage "qc").
 """
 from __future__ import annotations
 
@@ -25,8 +29,9 @@ def _iou(a, b):
 
 
 class IoUTracker:
-    def __init__(self, n_classes, iou_match=0.3, max_age=2, min_hits=2):
+    def __init__(self, n_classes, iou_match=0.3, max_age=2, min_hits=2, motion=False):
         self.n_classes, self.iou_match, self.max_age, self.min_hits = n_classes, iou_match, max_age, min_hits
+        self.motion = motion
         self.tracks = []            # live tracks
         self.finished = []
         self.next_id = 1
@@ -39,7 +44,11 @@ class IoUTracker:
         ids = np.zeros(len(boxes), dtype=np.int64)
         live = [t for t in self.tracks]
         if live and len(boxes):
-            iou = _iou(np.array([t["box"] for t in live]), boxes)
+            if self.motion:
+                expected = np.array([t["box"] + t["velocity"] * (self.frame - t["last"]) for t in live])
+            else:
+                expected = np.array([t["box"] for t in live])
+            iou = _iou(expected, boxes)
             pairs = sorted(((iou[i, j], i, j) for i in range(len(live)) for j in range(len(boxes))
                             if iou[i, j] >= self.iou_match), reverse=True)
             used_t, used_d = set(), set()
@@ -49,13 +58,15 @@ class IoUTracker:
                 used_t.add(i)
                 used_d.add(j)
                 t = live[i]
+                t["velocity"] = (boxes[j] - t["box"]) / max(1, self.frame - t["last"])
                 t["box"], t["last"], t["hits"] = boxes[j], self.frame, t["hits"] + 1
                 t["votes"][int(classes[j])] += float(scores[j])
                 ids[j] = t["id"]
         for j in np.flatnonzero(ids == 0):
             votes = np.zeros(self.n_classes)
             votes[int(classes[j])] = float(scores[j])
-            t = {"id": self.next_id, "box": boxes[j], "first": self.frame, "last": self.frame, "hits": 1, "votes": votes}
+            t = {"id": self.next_id, "box": boxes[j], "first": self.frame, "last": self.frame, "hits": 1, "votes": votes,
+                 "velocity": np.zeros(4)}
             self.next_id += 1
             self.tracks.append(t)
             ids[j] = t["id"]

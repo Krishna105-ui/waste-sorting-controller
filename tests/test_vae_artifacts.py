@@ -69,21 +69,39 @@ class VaeArtifactsTest(unittest.TestCase):
         if not SUFFIX:
             self.assertEqual(sizes.pop(), 3314)            # all real test crops (reports/prepare)
         variants = {r["variant"] for r in runs}
-        self.assertEqual(variants, {"real only", "real + VAE samples"})
+        self.assertEqual(variants, {"real only", "real + VAE samples", "real only, rare-class weights as with samples"})
 
     def test_paired_differences_and_the_reading(self):
         import run_vae
         s = self.r["rare_study"]
         by = {(r["variant"], r["seed"]): r for r in s["runs"]}
-        for p in s["paired"]:
-            with_samples = by[("real + VAE samples", p["seed"])]["test"]["per_crop"]["macro_f1"]
-            without = by[("real only", p["seed"])]["test"]["per_crop"]["macro_f1"]
-            self.assertAlmostEqual(p["macro_f1"]["difference"], with_samples - without, places=9)
-            lo, hi = p["macro_f1"]["ci"]
-            self.assertTrue(lo <= p["macro_f1"]["difference"] <= hi)
+        for key, a, b in (("paired", run_vae.SAMPLES, run_vae.REAL), ("paired_control", run_vae.SAMPLES, run_vae.CONTROL),
+                          ("paired_reweight", run_vae.CONTROL, run_vae.REAL)):
+            self.assertEqual(len(s[key]), len(s["seeds"]), key)
+            for p in s[key]:
+                fa = by[(a, p["seed"])]["test"]["per_crop"]["macro_f1"]
+                fb = by[(b, p["seed"])]["test"]["per_crop"]["macro_f1"]
+                self.assertAlmostEqual(p["macro_f1"]["difference"], fa - fb, places=9)
+                lo, hi = p["macro_f1"]["ci"]
+                self.assertTrue(lo <= p["macro_f1"]["difference"] <= hi)
         self.assertIn(s["reading"], self.report)
-        if not SUFFIX:                                      # the smoke run was made before the current wording
-            self.assertEqual(s["reading"], run_vae.rare_study_reading([p["macro_f1"] for p in s["paired"]]))
+        self.assertIn(s["reading_control"], self.report)
+        self.assertEqual(s["reading"], run_vae.rare_study_reading([p["macro_f1"] for p in s["paired"]]))
+        self.assertEqual(s["reading_control"], run_vae.control_reading([p["macro_f1"] for p in s["paired_control"]],
+                                                                       [p["macro_f1"] for p in s["paired_reweight"]]))
+
+    def test_control_trained_with_the_weights_the_samples_imply(self):
+        s = self.r["rare_study"]
+        names = self.r["class_names"]
+        for n in s["real_counts"]:
+            real, synth = s["real_counts"][n], s["synthetic_counts"][n]
+            self.assertAlmostEqual(s["control_weight_scale"][n], real / (real + synth), places=12)
+        for seed in s["seeds"]:
+            plain = read_json(EXP / f"rare_real_seed{seed}" / "run.json")["class_weights"]
+            control = read_json(EXP / f"rare_reweight_seed{seed}" / "run.json")["class_weights"]
+            for i, name in enumerate(names):
+                factor = s["control_weight_scale"].get(name, 1.0)
+                self.assertAlmostEqual(control[i], plain[i] * factor, places=9, msg=f"{name}, seed {seed}")
 
     def test_conditional_check(self):
         c = self.r.get("conditional_check")

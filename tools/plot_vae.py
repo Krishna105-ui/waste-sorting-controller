@@ -20,7 +20,9 @@ from plot_fundamentals import column, image_axis, read_csv  # noqa: E402
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-VARIANT_COLOR = {"real only": ps.CATEGORICAL[0], "real + VAE samples": ps.CATEGORICAL[1]}
+VARIANT_COLOR = {"real only": ps.CATEGORICAL[0], "real + VAE samples": ps.CATEGORICAL[1],
+                 "real only, rare-class weights as with samples": ps.CATEGORICAL[2]}
+VARIANT_OFFSET = {"real only": -0.18, "real + VAE samples": 0.0, "real only, rare-class weights as with samples": 0.18}
 
 
 def suptitle(fig, text, y=1.02):
@@ -104,10 +106,10 @@ def fig_rare(R, out):
     names = R["class_names"]
     classes = R["config"]["rare_study"]["classes"]
     labels = classes + ["macro-F1 (all 8)"]
-    fig, ax = plt.subplots(figsize=(8.4, 0.75 * len(labels) + 1.5))
+    fig, ax = plt.subplots(figsize=(8.4, 0.75 * len(labels) + 2.0))
     for r in s["runs"]:
         vals = [r["test"]["per_crop"]["f1"][names.index(c)] for c in classes] + [r["test"]["per_crop"]["macro_f1"]]
-        offset = -0.12 if r["variant"] == "real only" else 0.12
+        offset = VARIANT_OFFSET[r["variant"]]
         ax.plot(vals, np.arange(len(labels)) + offset, linestyle="none", marker="o", markersize=8,
                 markerfacecolor=VARIANT_COLOR[r["variant"]], markeredgecolor=ps.SURFACE, markeredgewidth=1.2,
                 label=r["variant"] if r["seed"] == s["seeds"][0] else None)
@@ -117,8 +119,8 @@ def fig_rare(R, out):
     ax.set_xlim(-0.02, 1.0)
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("F1 on the real test crops (one dot per seed)")
-    ax.legend(loc="lower right")
-    ax.set_title("Rare-class study: WasteCNN trained with and without VAE samples")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False)
+    ax.set_title("Rare-class study: WasteCNN with and without VAE samples, and the reweighting control")
     ps.save(fig, out / "vae_rare_study.png")
 
 

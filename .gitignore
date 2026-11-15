@@ -43,3 +43,5 @@ __pycache__/
 .vscode/
 *.user
 Thumbs.db
+# detections cached by the stage qc (rebuilt automatically, about 2 MB)
+models/qc/detections_*.npz

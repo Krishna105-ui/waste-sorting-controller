@@ -3,9 +3,11 @@
     frame -> detector -> tracker -> stream monitor (purity window, alert, LSTM forecast) -> drawing
 
 Everything is loaded from what the training stages chose and saved (models/<stage>/selected.json),
-so the application never re-decides a threshold: the detector's score threshold is the one chosen on
-validation by the stage "detect" (lowest purity error), the forecaster is the LSTM seed chosen on
-validation by the stage "lstm".
+so the application never re-decides a threshold. With the stage "qc" run (models/qc/selected.json,
+made for the same detector): one score threshold per class, the cross-class duplicate rule and the
+tracker settings chosen there on validation, and the forecaster it names. Without it: the single
+score threshold chosen on validation by the stage "detect", the default tracker, and the LSTM seed
+chosen on validation by the stage "lstm".
 
 Frames of any size are shrunk to fit a 640x384 canvas (the training canvas), centred, grey bands;
 boxes are mapped back to the frame's own pixels.
@@ -26,6 +28,7 @@ from ..data.augment import normalize
 from ..data.detection import PAD_GREY
 from ..models.detection import RetinaNet, WasteYOLO, decode_retina, decode_yolo, retina_anchors
 from ..models.sequence import StreamForecaster
+from ..quality_control.filtering import select_detections
 from ..quality_control.purity import stream_class_ids
 from ..quality_control.tracker import IoUTracker
 
@@ -137,13 +140,35 @@ class StreamMonitor:
         return out
 
 
+def load_qc(detect_dir, detector_run, qc_dir=None):
+    """The stage-"qc" settings made for this detector (models/qc next to models/detect), or None."""
+    detect_dir = Path(detect_dir or REPO / "models" / "detect")
+    path = Path(qc_dir or detect_dir.parent / detect_dir.name.replace("detect", "qc"), "selected.json")
+    if not path.exists():
+        return None
+    qc = read_json(path)
+    return qc if qc.get("detector_run") == detector_run else None
+
+
 class Pipeline:
-    def __init__(self, device, detect_dir=None, lstm_dir=None, precision="fp16", target=None, score_threshold=None):
+    def __init__(self, device, detect_dir=None, lstm_dir=None, precision="fp16", target=None, score_threshold=None,
+                 qc_dir=None):
         self.detector = Detector(device, detect_dir, precision, score_threshold)
         names = self.detector.class_names
+        self.qc = None if score_threshold is not None else load_qc(detect_dir, self.detector.run, qc_dir)
+        if self.qc is not None:
+            self.thresholds = np.asarray(self.qc["thresholds"], dtype=np.float64)
+            self.detector.score_threshold = float(self.thresholds.min())      # decode down to the lowest class threshold
+            if lstm_dir is None:
+                lstm_dir = REPO / self.qc["forecaster_dir"]
+        else:
+            self.thresholds = np.full(len(names), self.detector.score_threshold)
+        trk = (self.qc or {}).get("tracker", {})
+        self.agnostic_iou = trk.get("agnostic_iou")
         lstm_ok = Path(lstm_dir or REPO / "models" / "lstm", "selected.json").exists()
         self.forecaster = Forecaster(device, lstm_dir) if lstm_ok else None
-        self.tracker = IoUTracker(len(names))
+        self.tracker = IoUTracker(len(names), iou_match=trk.get("iou_match", 0.3), max_age=trk.get("max_age", 2),
+                                  min_hits=trk.get("min_hits", 2), motion=trk.get("motion", False))
         self.monitor = StreamMonitor(names, target, self.forecaster)
         self.class_names = names
         self.frame_index = -1
@@ -153,6 +178,7 @@ class Pipeline:
         t0 = time.perf_counter()
         self.frame_index += 1
         boxes, scores, classes = self.detector(frame_bgr)
+        boxes, scores, classes = select_detections(boxes, scores, classes, self.thresholds, self.agnostic_iou)
         t1 = time.perf_counter()
         before = self.tracker.next_id
         ids = self.tracker.update(boxes, scores, classes)

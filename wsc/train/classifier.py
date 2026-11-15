@@ -102,7 +102,8 @@ def train_classifier(model, data, cfg, run_dir, ckpt_dir, device, log=print):
 
     data: {"train": (images, labels), "val": (images, labels), "probe": indices of training crops}
     cfg keys: input_size, epochs, batch_size, lr, momentum, nesterov, weight_decay, warmup_epochs,
-              label_smoothing, class_weighting ("balanced" | "none"), augmentation (mode), amp, seed
+              label_smoothing, class_weighting ("balanced" | "none"), augmentation (mode), amp, seed;
+              optional class_weight_scale (one factor per class, multiplies the balanced weights)
     Returns the summary written to run.json.
     """
     run_dir, ckpt_dir = Path(run_dir), Path(ckpt_dir)
@@ -119,6 +120,8 @@ def train_classifier(model, data, cfg, run_dir, ckpt_dir, device, log=print):
     use_amp = bool(cfg.get("amp", True)) and device.type == "cuda"
 
     weights = balanced_class_weights(train_y, n_classes) if cfg["class_weighting"] == "balanced" else None
+    if weights is not None and cfg.get("class_weight_scale") is not None:     # control runs of the VAE study (V-01)
+        weights = weights * np.asarray(cfg["class_weight_scale"], dtype=np.float64)
     criterion = nn.CrossEntropyLoss(
         weight=None if weights is None else torch.tensor(weights, dtype=torch.float32, device=device),
         label_smoothing=float(cfg["label_smoothing"]))

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import json
 import sys
 import time
 from pathlib import Path
@@ -146,6 +147,42 @@ def wastecnn_from_classify(device):
     return model.to(device).eval(), run
 
 
+REAL, SAMPLES, CONTROL = "real only", "real + VAE samples", "real only, rare-class weights as with samples"
+VARIANTS = ((REAL, "real"), (SAMPLES, "synthetic"), (CONTROL, "reweight"))
+
+
+def _direction(diffs):
+    above = sum(d["ci"][0] > 0 for d in diffs)
+    below = sum(d["ci"][1] < 0 for d in diffs)
+    return above, below, len(diffs), float(np.mean([d["difference"] for d in diffs]))
+
+
+def control_reading(control, reweight):
+    """Samples minus the reweighting control (what the samples add at equal weighting of the real crops), and
+    the control minus real only (what the reweighting alone does)."""
+    a, b, n, m = _direction(control)
+    if a == n:
+        first = (f"The samples beat the reweighting control with every seed (mean {m:+.3f}): their content adds "
+                 "something the reweighting alone does not.")
+    elif b == n:
+        first = f"The reweighting control beat the samples with every seed (mean {m:+.3f})."
+    elif a == 0 and b == 0:
+        first = (f"Against the reweighting control every interval includes zero (mean {m:+.3f}): at equal weighting "
+                 "of the real crops, the samples add nothing measurable.")
+    else:
+        first = f"Against the reweighting control the seeds disagree (mean {m:+.3f}): no clear effect of the samples' content."
+    a, b, n, m = _direction(reweight)
+    if a == n:
+        second = f" The reweighting alone raised test macro-F1 over real only with every seed (mean {m:+.3f})."
+    elif b == n:
+        second = f" The reweighting alone lowered test macro-F1 with every seed (mean {m:+.3f})."
+    elif a == 0 and b == 0:
+        second = f" The reweighting alone did not clearly change test macro-F1 (mean {m:+.3f}; every interval includes zero)."
+    else:
+        second = f" The reweighting alone had no consistent effect (mean {m:+.3f})."
+    return first + second
+
+
 def rare_study_reading(diffs):
     """One sentence on the paired differences (with minus without VAE samples), one per seed."""
     n = len(diffs)
@@ -238,9 +275,18 @@ def write_report(path, R, cfg, smoke):
         f"{cfg['rare_study']['synthetic_per_real']:g} synthetic crop per real "
         f"crop of {', '.join(cfg['rare_study']['classes'])}:")
     add("")
-    add(md_table(["class", "real training crops", "synthetic crops added"],
-                 [[n, s["real_counts"][n], s["synthetic_counts"][n]] for n in cfg["rare_study"]["classes"]]))
+    cws = s.get("control_weight_scale")
+    add(md_table(["class", "real training crops", "synthetic crops added"]
+                 + (["control: loss weight per real crop"] if cws else []),
+                 [[n, s["real_counts"][n], s["synthetic_counts"][n]] + ([f"x{cws[n]:.2f}"] if cws else [])
+                  for n in cfg["rare_study"]["classes"]]))
     add("")
+    if cws:
+        add(f"Control (\"{CONTROL}\"): adding the samples also lowers the balanced loss weight of every real crop of "
+            "a rare class relative to the other classes (the class's weight is shared with its samples). The control "
+            "trains on the real crops only with exactly that lower weight, so it differs from the run with samples "
+            "only by the samples themselves.")
+        add("")
     rows = []
     for r in s["runs"]:
         rows.append([r["variant"], r["seed"], f3(r["val_macro_f1"]), f3(r["test"]["per_crop"]["macro_f1"]),
@@ -256,12 +302,20 @@ def write_report(path, R, cfg, smoke):
     add("")
     add("**Reading.** " + s["reading"])
     add("")
-    add("What the design does not separate: adding samples also changes the balanced loss weights (a rare class "
-        "with twice the crops gets about half the weight per real crop), and this network's macro-F1 is known to "
-        "depend on class weighting (experiment log C-02 and C-04: +0.080 without it). The study measures the whole "
-        "intervention, as it would be used; it does not show that the content of the samples is what helps (see "
-        "also section 2). A control with copies of real rare-class crops in place of the samples would separate "
-        "the two; it was not run.")
+    if s.get("paired_control"):
+        for key, label in (("paired_control", "samples minus control"), ("paired_reweight", "control minus real only")):
+            for p in s[key]:
+                lo, hi = p["macro_f1"]["ci"]
+                add(f"- Seed {p['seed']}: {label}, test macro-F1 {p['macro_f1']['difference']:+.3f} "
+                    f"(95% interval {lo:+.3f} to {hi:+.3f}).")
+        add("")
+        add("**Reading of the control.** " + s["reading_control"])
+    else:
+        add("What the design does not separate: adding samples also changes the balanced loss weights (a rare class "
+            "with twice the crops gets about half the weight per real crop), and this network's macro-F1 is known to "
+            "depend on class weighting (experiment log C-02 and C-04: +0.080 without it). The study measures the whole "
+            "intervention, as it would be used; it does not show that the content of the samples is what helps (see "
+            "also section 2).")
     add("")
     add("![rare-class study](vae_rare_study.png)")
     add("")
@@ -403,21 +457,39 @@ def main():
     ref.update(ccfg["wastecnn"]["reference"])
     ref.update({"arch": "wastecnn", "num_classes": nc, "pretrained": False, "epochs": 2 if args.smoke else int(rs["epochs"])})
     probe = np.sort(np.random.default_rng(seed).choice(len(ytr), min(len(ytr), 300 if args.smoke else 3384), replace=False))
-    study = {"real_counts": counts, "synthetic_counts": synth_counts, "seeds": [], "runs": [], "paired": []}
+    # Control (V-01): adding s synthetic crops to a rare class of n real crops scales the balanced loss weight of
+    # each of its real crops by n / (n + s) relative to the other classes. The control trains on the real crops
+    # only with exactly that scaling, so "samples minus control" is what the samples add at equal weighting.
+    scale = np.ones(nc)
+    for n in rs["classes"]:
+        scale[names.index(n)] = counts[n] / (counts[n] + synth_counts[n])
+    study = {"real_counts": counts, "synthetic_counts": synth_counts,
+             "control_weight_scale": {n: float(scale[names.index(n)]) for n in rs["classes"]},
+             "seeds": [], "runs": [], "paired": [], "paired_control": [], "paired_reweight": []}
     n_boot = 200 if args.smoke else 2000
     for k in range(1 if args.smoke else int(rs["seeds"])):
         run_seed = seed + k
         study["seeds"].append(run_seed)
         preds = {}
-        for variant in ("real only", "real + VAE samples"):
-            tx = data["train"]["x"] if variant == "real only" else Concat(data["train"]["x"], synth_x)
-            ty = ytr if variant == "real only" else np.concatenate([ytr, synth_y])
-            name = f"rare_{'real' if variant == 'real only' else 'synthetic'}_seed{run_seed}"
+        for variant, tag in VARIANTS:
+            tx = Concat(data["train"]["x"], synth_x) if tag == "synthetic" else data["train"]["x"]
+            ty = np.concatenate([ytr, synth_y]) if tag == "synthetic" else ytr
+            name = f"rare_{tag}_seed{run_seed}"
+            run_cfg = {**ref, "seed": run_seed}
+            if tag == "reweight":
+                run_cfg["class_weight_scale"] = scale.tolist()
             seed_everything(run_seed)
             model = build_classifier("wastecnn", nc, batch_norm=ref["batch_norm"], dropout=ref["dropout"], init=ref["init"]).to(device)
-            summary_c = train_classifier(model, {"train": (tx, ty), "val": (data["val"]["x"], yv), "probe": probe},
-                                         {**ref, "seed": run_seed}, exp_dir / name, model_dir / name, device,
-                                         log=lambda m: log(f"{name}: {m}") if "epoch  40" in m or "epoch   1/" in m else None)
+            done = exp_dir / name / "run.json"
+            same = json.loads(json.dumps(to_jsonable(run_cfg)))
+            if done.exists() and (model_dir / name / "best.pt").exists() and read_json(done).get("status") == "finished" \
+                    and read_json(done)["config"] == same:
+                summary_c = read_json(done)
+                log(f"{name}: finished earlier with the same configuration, not trained again")
+            else:
+                summary_c = train_classifier(model, {"train": (tx, ty), "val": (data["val"]["x"], yv), "probe": probe},
+                                             run_cfg, exp_dir / name, model_dir / name, device,
+                                             log=lambda m: log(f"{name}: {m}") if "epoch  40" in m or "epoch   1/" in m else None)
             model.load_state_dict(torch.load(model_dir / name / "best.pt", map_location=device, weights_only=True)["model"])
             p = softmax(predict_logits(model, test_x, 64, device).astype(np.float64))
             preds[variant] = p.argmax(1)
@@ -428,10 +500,12 @@ def main():
             log(f"{name}: val {summary_c['best']['val_macro_f1']:.3f}, test {ev['per_crop']['macro_f1']:.3f}, "
                 + ", ".join(f"{names[c]} {ev['per_crop']['f1'][c]:.2f}" for c in rare))
             del model
-        comp = paired_bootstrap_by_group(test["labels"], preds["real + VAE samples"], preds["real only"], test["objects"],
-                                         nc, n_boot, seed)
-        study["paired"].append({"seed": run_seed, **comp})
+        for key, a, b in (("paired", SAMPLES, REAL), ("paired_control", SAMPLES, CONTROL), ("paired_reweight", CONTROL, REAL)):
+            comp = paired_bootstrap_by_group(test["labels"], preds[a], preds[b], test["objects"], nc, n_boot, seed)
+            study[key].append({"seed": run_seed, **comp})
     study["reading"] = rare_study_reading([p["macro_f1"] for p in study["paired"]])
+    study["reading_control"] = control_reading([p["macro_f1"] for p in study["paired_control"]],
+                                               [p["macro_f1"] for p in study["paired_reweight"]])
     R["rare_study"] = study
     R["seconds"] = round(time.time() - t_start, 1)
     write_json(report_dir / "results.json", R)

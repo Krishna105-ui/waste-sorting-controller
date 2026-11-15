@@ -1,11 +1,11 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-16, 00:20. Every pipeline stage has run in full; 231 tests pass with none skipped. Next: the student's decisions on the week 7-8 changes (see "Decisions needed"), then the week 8 documents.
+Last updated: 2026-11-16, 01:15. Candidates (a) to (d) done (new stage `qc`, Q-01; VAE control, V-02); every pipeline stage has run in full; 245 tests pass with none skipped. Two new decisions for the student (see "Decisions needed").
 
 ## Current phase
 
-**All eleven pipeline stages have run in full** (the last three on 2026-11-16, 00:07).
+**All twelve pipeline stages have run in full** (`qc` and the reruns of `vae` and `evaluate` on 2026-11-16, 00:42 to 01:00).
 
 - **Classification (week 4):** 21 GPU runs; the selected GoogLeNet reaches test macro-F1 0.655
   against 0.252 for the week-2 baseline.
@@ -16,11 +16,17 @@ Last updated: 2026-11-16, 00:20. Every pipeline stage has run in full; 231 tests
   12.1 points (S-01).
 - **Stream monitor (week 6):** LSTM purity error 6.37 points on annotation features (T-01).
 - **Conditional VAE (week 6):** trained (problem 20 fixed); its samples are recognised as their class
-  only at chance level; adding them raised the rare-class study's test macro-F1 by 0.067, for a
-  reason the design cannot separate (V-01).
-- **End to end (week 7):** 44.4 frames/s on the GPU, 110 MiB GPU memory; both targets met. The
-  tracker over-counts by 43%, the chain counts none of the 16 metal objects at its threshold, and on
-  detector features the LSTM is worse than persistence (E-01).
+  only at chance level (V-01). Adding them raised the rare-class study's test macro-F1 by 0.067, but
+  a control with the same reweighting and no samples does as well: the gain is the reweighting,
+  not the samples (V-02).
+- **Quality-control settings (week 7, stage `qc`, Q-01):** chosen on validation. Per-class score
+  thresholds lower the test purity error (4.99 to 3.96 points) but raise fewer contamination alerts
+  (1 of 4 due, against 4 of 4). The tracker breaks tracks even on the annotated boxes (objects move
+  about half their size per frame at 5 frames/s); the chosen settings bring the count from +43% to
+  -17%, partly by errors that cancel. Metal is still counted 0 times. The LSTM retrained on
+  detector features cuts its error from 10.91 to 7.83 points, a tie with persistence.
+- **End to end (week 7, E-01, rerun with the `qc` settings):** 50.3 frames/s on the GPU, 110 MiB GPU
+  memory; both targets met.
 - **Robustness (week 8):** blur is the largest risk (detector mAP@0.5 0.455 to 0.179 at sigma 3);
   on another plant the detector's coarse mAP@0.5 falls from 0.323 to 0.057 (R-01).
 
@@ -36,14 +42,21 @@ test. Week 7-8 GPU runs, new downloads and architecture changes still need appro
 **Language: Python**, on the student's statement of 2026-11-13 that it is permitted; accepted
 deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`, row L1).
 
-## Decisions needed (week 7-8 candidates, each needs the student's approval)
+## Week 7-8 candidates of 2026-11-16 (approved by the student; done)
 
-| Candidate | Why | Cost |
+| Candidate | Outcome |
+|---|---|
+| (a) Tracker that bridges missed frames | done (stage `qc`, Q-01): diagnosis plus 48 settings on validation; test count 699 for 839 (-17%, was +43%). The cause is per-frame motion, not missed frames |
+| (b) Per-class score thresholds | done (Q-01): adopted by the rule; purity error 3.96 (was 4.99), alerts 1 of 4 (was 4 of 4); metal still 0 |
+| (c) Forecaster trained on detector features | done (Q-01): adopted by the rule; 7.83 points, a tie with persistence (was 11.39 against 8.23) |
+| (d) VAE control | done (V-02), as a reweighting control instead of copies (copies keep each real crop's effective weight, so they control nothing; problem 23): the samples add nothing at equal weighting |
+
+## Decisions needed
+
+| Decision | Options | My recommendation |
 |---|---|---|
-| (a) Tracker that bridges missed frames | it counts 1,199 objects for 839 annotated (+43%, E-01) | code change, no training |
-| (b) Per-class score thresholds for the contaminants | at the single threshold 0.7 the chain counts 0 of 16 metal objects (E-01); even the best threshold on test gives metal F1 only 0.279 (R-01), so it helps partly | code change, no training |
-| (c) Train the forecaster on detector features | on detections the LSTM's purity error is 11.39 points against 8.23 for persistence (E-01) | about 5 min CPU |
-| (d) VAE control run: copies of real rare crops instead of samples | separates the samples' content from the reweighting (V-01) | about 15 min GPU, small code change |
+| Thresholds of the application | keep the per-class thresholds (purity error 3.96, 1 of 4 due alerts) or return to the single threshold 0.7 (4.99, 4 of 4 alerts, 6 false) | the single threshold: raising due alerts is the controller's purpose (same reasoning as C-04); no training needed |
+| (e) A tracker that follows the belt's motion | estimate one shift per frame for all objects (the belt moves them together) and match tracks after that shift, instead of per-track IoU; chosen on validation like (a) | yes: the diagnosis shows the IoU tracker cannot link objects at this frame rate, and it is also why metal is never counted. Code only, no GPU |
 
 ## Completed and verified
 
@@ -53,7 +66,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Hardware and software inspection | `docs/DESIGN.md` section 1 | `setup.bat` |
 | Dataset audit, dataset card | `reports/dataset_audit/`, `docs/DATASET_CARD.md` | `train.bat audit` (17 s from cache) |
 | GPU feasibility probe | `reports/hardware/` | `train.bat probe` (about 25 min) |
-| Batch stage runner, environment check | `train.bat` (11 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
+| Batch stage runner, environment check | `train.bat` (12 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
 | Data preparation (week 1) | `tools/prepare_data.py`, `reports/prepare/PREPARE_REPORT.md` | `train.bat prepare` (100 s) |
 | Neurons, MLP with hand-written backpropagation, gradient checks, tensor sandbox, SVD, baseline classifiers (week 2) | `wsc/fundamentals/`, `wsc/tensor_math/`, `reports/fundamentals/` | `train.bat fundamentals` (about 7 min) |
 | Optimizer, activation and initialization studies; Hebb, Oja, competitive learning, delta rule, RBM, Hopfield (week 3) | `wsc/learning_rules/`, `reports/learning/` | `train.bat learning` (about 1 min) |
@@ -62,13 +75,14 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Detector learning checks on 256 frames | `docs/EXPERIMENT_LOG.md` D-00 | |
 | **Object detection (week 5)**: WasteYOLO-R18 and RetinaNet-R18 trained in full, the 60-epoch rerun (D-02), benchmark, per-class AP, speed, purity and alerts on the test scenes | `reports/detect/DETECT_REPORT.md` (4 figures, 4 sample frames), `models/detect/`, D-01, D-02 | `train.bat detect` (264 min plus 100 for D-02; a rerun skips finished runs); `tests/test_detect_artifacts.py` passes |
 | **Segmentation (week 5)**: multi-task WasteYOLO-R18, semantic and instance masks, area purity | `reports/segment/SEGMENT_REPORT.md` (4 figures, 3 sample frames), `models/segment/`, S-01 | `train.bat segment` (about 2 h); `tests/test_segment_artifacts.py` passes |
-| **Conditional VAE and rare-class study (week 6)** | `reports/vae/VAE_REPORT.md` (5 figures), `models/vae/`, V-01 | `train.bat vae` (32 min); `tests/test_vae_artifacts.py` passes |
+| **Conditional VAE and rare-class study (week 6)**, with the reweighting control | `reports/vae/VAE_REPORT.md` (5 figures), `models/vae/`, V-01, V-02 | `train.bat vae` (32 min; a rerun skips finished runs); `tests/test_vae_artifacts.py` passes |
+| **Quality-control settings (week 7)**: per-class thresholds, tracker diagnosis and settings, LSTM on detector features | `reports/qc/QC_REPORT.md`, `models/qc/selected.json`, `models/lstm_det/`, Q-01 | `train.bat qc` (3 min); `tests/test_qc_artifacts.py` and `tests/test_qc_stage.py` pass |
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 231, all passing, none skipped | `tests/` (25 files) | `test.bat` (1 min) |
+| Unit tests: 245, all passing, none skipped | `tests/` (27 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
-| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, E-01, R-01 | |
+| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01 | |
 
 ## Measurements made so far
 
@@ -144,12 +158,24 @@ classes; 65 of 100 epochs (early stop, kept 40), 15.4 ms per frame (fp32).
 **Conditional VAE** (week 6, `reports/vae/`, V-01). Kept at epoch 76 of 96; validation reconstruction
 6,825.5, KL 100.9. Samples labelled as their class by WasteCNN: 0.127 (chance 0.125). Rare-class
 study, test macro-F1 real only against real + samples: 0.478 to 0.543 and 0.466 to 0.534 (two seeds,
-both intervals of the difference above zero).
+both intervals of the difference above zero). Control with the same reweighting and no samples
+(V-02): 0.542 and 0.560; samples minus control +0.001 and -0.026, both intervals include zero.
 
-**End to end** (week 7, `reports/benchmarks/`, E-01). Whole chain per frame (JPEG read, detector,
-tracker, monitor, drawing): GPU float32 21.2 ms median (44.4 frames/s), float16 39.0 frames/s, CPU
-7.7 frames/s; peak GPU memory 110 MiB allocated. Tracker: 1,199 objects counted for 839 annotated;
-`metal` 0 of 16.
+**End to end** (week 7, `reports/benchmarks/`, E-01, rerun with the `qc` settings). Whole chain per
+frame (JPEG read, detector, tracker, monitor, drawing): GPU float32 19.2 ms median (50.3 frames/s),
+float16 40.9 frames/s, CPU 7.7 frames/s; peak GPU memory 110 MiB allocated. Tracker: 699 objects
+counted for 839 annotated (before `qc`: 1,199); `metal` 0 of 16.
+
+**Quality-control settings** (week 7, `reports/qc/`, Q-01; test scenes):
+
+| | single threshold, default tracker | `qc` settings |
+|---|---|---|
+| window purity error | 4.99 points | 3.96 points |
+| contamination alerts found / due | 4 / 4 (10 raised) | 1 / 4 (2 raised) |
+| objects counted / annotated | 1,199 / 839 | 699 / 839 |
+| forecast purity error on detections | LSTM 11.39, persistence 8.23 | LSTM trained on detections 7.83, persistence 7.83 |
+
+Same object in consecutive frames: median IoU 0.25 (validation), so an IoU tracker cannot link it.
 
 **Robustness** (week 8, `reports/robustness/`, R-01). Detector mAP@0.5 / classifier macro-F1, clean
 0.455 / 0.655: blur sigma 3 0.179 / 0.184, JPEG quality 10 0.291 / 0.354, noise sigma 16 0.401 /
@@ -164,7 +190,8 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 231 unit tests | all passed (2026-11-16, 00:10), none skipped: every artifact test now checks the stored results of its stage |
+| `test.bat`: 245 unit tests | all passed (2026-11-16, 01:10), none skipped: every artifact test checks the stored results of its stage |
+| ... stage `qc` (8 + 5 tests) | the detection filter, motion tracking, windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
 | ... detection (19 tests) | IoU, CIoU, NMS, COCO-style AP on hand-computed cases; task-aligned and RetinaNet assignment; box coding round trip; losses |
@@ -246,12 +273,19 @@ here); `run.bat` with the trained models (its chain ran with them inside `evalua
     the samples are recognised as their class only at chance level, and adding them also changes
     the class weights. The wording in `tools/run_vae.py` was corrected and the report rebuilt from
     the saved results (no number changed); the artifact test checks the new reading.
+23. **The approved VAE control "copies of real rare crops" would not have controlled anything**
+    (found while writing it, 2026-11-16): a copied crop has half the loss weight but is seen twice,
+    so each real image keeps its effective weight, unlike when VAE samples are added. The run used
+    a control with the same reweighting and no samples instead (same cost); V-02.
+24. **The rule for the per-class thresholds weighed purity error only** (Q-01): it adopted
+    thresholds that raise fewer contamination alerts. Rules are fixed before a run, so the result
+    stands; the trade-off goes to the student as a decision instead of being re-chosen on test.
 
 ## Outstanding issues
 
 | Issue | Needed from |
 |---|---|
-| The four candidates under "Decisions needed" | the student's approval, one by one |
+| The two decisions under "Decisions needed" (thresholds of the application; belt-motion tracker) | the student |
 | SortWaste publishes no licence; check sheets and several report figures show SortWaste crops | decision whether the repository will be public; possibly an email to the authors |
 | ZeroWaste licence statements conflict (CC BY-NC 4.0 vs CC BY 4.0) | none; treated as non-commercial |
 | ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it |
@@ -282,9 +316,9 @@ replacement: the application shows video in a Tkinter window (`docs/DESIGN.md` 4
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
-| 9 | LSTM temporal monitoring module | **completed and tested** on annotation features (T-01); on detector features it is worse than persistence (E-01), candidate (c) |
-| 10 | VAE/GAN module | **completed and tested** (V-01); the samples are not recognisable as their class, which the report states |
-| 11 | Purity and contamination controller | **completed and tested**, with measured weaknesses: tracker over-counts by 43%, no metal counted at threshold 0.7 (E-01); candidates (a) and (b) |
+| 9 | LSTM temporal monitoring module | **completed and tested**: on annotation features (T-01) and retrained on detector features (Q-01, 7.83 points, a tie with persistence) |
+| 10 | VAE/GAN module | **completed and tested** (V-01, V-02); the samples are not recognisable as their class and do not help the classifier, which the report states |
+| 11 | Purity and contamination controller | **completed and tested**, settings chosen on validation (Q-01); measured weaknesses: tracking at 5 frames/s, metal never counted, per-class thresholds raise fewer alerts (decisions pending) |
 | 12 | Command-line or desktop application | partially implemented: `run.bat` with demo, video, image and camera modes; its chain ran with the trained detector in `evaluate` (44.4 frames/s), `run.bat` itself not yet tried with the trained models |
 | 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
@@ -293,7 +327,7 @@ replacement: the application shows video in a Tkinter window (`docs/DESIGN.md` 4
 | 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; each model documented in its report; model card in week 8 |
 | 18 | Technical report | pending (the generated reports and the experiment log are its raw material) |
 | 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
-| 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 26 entries; week 7-8 entries follow) |
+| 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
 | 21 | Demonstration instructions | partially implemented: `README.md` section "The application"; demo plan in week 8 |
 | 22 | Individual contribution record | pending |
 | 23 | Reproducibility instructions | partially implemented (`README.md`, seeds, `setup.bat`, `train.bat`, `test.bat`) |
@@ -301,7 +335,7 @@ replacement: the application shows video in a Tkinter window (`docs/DESIGN.md` 4
 
 ## Next steps
 
-1. The student decides on the candidates (a) to (d) under "Decisions needed".
+1. The student decides on the two items under "Decisions needed".
 2. Try `run.bat` with the trained models (demo mode on the test scenes).
 3. Commit the state of 2026-11-16 (the student's go-ahead for each commit).
 4. Week 8 documents, no GPU needed: technical report, model card, user guide, demo plan, metric

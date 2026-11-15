@@ -48,20 +48,30 @@ def frame_features(scene):
     return np.concatenate([counts, scene["new"], shares], axis=1)
 
 
-def make_windows(scenes, input_len, horizon, stride=1):
+def make_windows(scenes, input_len, horizon, stride=1, target_scenes=None):
     """Stacked windows of a list of scenes.
 
     Returns X (N, input_len, 3C), target composition (N, C), persistence and moving-average
-    compositions (N, C), and the scene name of every window."""
+    compositions (N, C), and the scene name of every window.
+
+    target_scenes: the same scenes from another source (the annotations) when the inputs come from
+    the detections: the target composition (and which windows have one) is then taken from them,
+    while the inputs and the two baselines use what the system sees, `scenes`."""
     xs, ys, pers, mavg, names = [], [], [], [], []
-    for sc in scenes:
+    for k, sc in enumerate(scenes):
         feats = frame_features(sc)
         frames, counts = sc["frames"], sc["counts"]
+        truth = counts
+        if target_scenes is not None:
+            tsc = target_scenes[k]
+            if tsc["scene"] != sc["scene"] or not np.array_equal(tsc["frames"], frames):
+                raise ValueError(f"target scene {tsc['scene']} does not match input scene {sc['scene']}")
+            truth = tsc["counts"]
         for s in range(0, len(frames) - input_len - horizon + 1, stride):
             span = frames[s:s + input_len + horizon]
             if np.any(np.diff(span) != 1):
                 continue
-            future = counts[s + input_len:s + input_len + horizon].sum(0)
+            future = truth[s + input_len:s + input_len + horizon].sum(0)
             if future.sum() == 0:
                 continue
             past = counts[s:s + input_len]

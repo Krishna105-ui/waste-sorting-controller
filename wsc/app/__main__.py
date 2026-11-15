@@ -172,7 +172,9 @@ def main(argv=None):
     if not (detect_dir / "selected.json").exists():
         raise SystemExit(f"[app] no trained detector in {detect_dir}: run 'train.bat detect' first")
     pipe = Pipeline(device, detect_dir, precision=args.precision, target=args.target)
-    print(f"[app] detector {pipe.detector.run} on {device}, score threshold {pipe.detector.score_threshold}, "
+    thr = (f"per-class score thresholds {', '.join(f'{t:g}' for t in pipe.thresholds)} (stage qc)" if pipe.qc
+           else f"score threshold {pipe.detector.score_threshold}")
+    print(f"[app] detector {pipe.detector.run} on {device}, {thr}, "
           f"forecaster {'on' if pipe.forecaster else 'off (run train.bat lstm)'}", flush=True)
 
     if args.mode == "image":
