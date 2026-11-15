@@ -10,7 +10,7 @@ import torch
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
-from wsc.models.vae import ConditionalVAE, kl_divergence, vae_loss  # noqa: E402
+from wsc.models.vae import LOGVAR_LIMIT, ConditionalVAE, kl_divergence, vae_loss  # noqa: E402
 
 
 class VAETest(unittest.TestCase):
@@ -22,6 +22,18 @@ class VAETest(unittest.TestCase):
         logvar = torch.tensor([[0.0, math.log(4.0)]])
         # dimension 1: N(0,1) -> 0; dimension 2: mu 1, var 4 -> 0.5 (4 + 1 - 1 - ln 4)
         self.assertAlmostEqual(float(kl_divergence(mu, logvar)[0]), 0.5 * (4 + 1 - 1 - math.log(4)), places=5)
+
+    def test_log_variance_is_bounded_and_the_loss_stays_finite(self):
+        # problem 20: log sigma^2 of 104 made exp() overflow and, with beta 0, the loss 0 * inf = NaN
+        vae = ConditionalVAE(2)
+        with torch.no_grad():
+            vae.fc_logvar.bias.fill_(200.0)
+        x = torch.rand(2, 3, 64, 64)
+        out = vae(x, torch.tensor([0, 1]))
+        self.assertLessEqual(float(out["logvar"].max()), LOGVAR_LIMIT)
+        for beta in (0.0, 1.0):
+            loss, _, kl = vae_loss(out, x, beta)
+            self.assertTrue(math.isfinite(float(loss)) and math.isfinite(float(kl)), f"beta {beta}")
 
     def test_shapes_and_conditioning(self):
         vae = ConditionalVAE(3).eval()

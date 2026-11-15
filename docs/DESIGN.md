@@ -267,7 +267,9 @@ keep the stacked LSTM in the application, because the compendium asks for a deep
 
 64x64 crops with the class label given to both encoder and decoder. Encoder: four stride-2
 convolutions (32, 64, 128, 256 channels) to a 64-dimensional Gaussian latent; decoder mirrors it.
-2,208,963 parameters. Loss: reconstruction + β·KL with β warmed up from 0. Outputs: reconstructions,
+2,208,963 parameters. Loss: reconstruction + β·KL with β warmed up from 0. The log-variance is
+bounded to [-10, 10] (added 2026-11-15 after the first full run diverged; `PROJECT_PROGRESS.md`,
+problem 20). Outputs: reconstructions,
 class-conditional samples for the rare classes, a 2-D projection of the latent means coloured by class.
 
 ### 3.8 Choices that were rejected, and why

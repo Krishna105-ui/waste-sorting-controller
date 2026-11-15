@@ -390,7 +390,7 @@ WasteCNN does not.
 this one. ResNet-18 and GoogLeNet were trained only with balanced weighting, so their scores may be
 too low; the report says so in section 8. Retraining the two selected settings without weighting
 would take about 17 minutes of GPU time (both learning-rate grids: about 55). It is a candidate for
-week 8, subject to approval.
+week 8, subject to approval. (Not done: on 2026-11-15 the student decided to keep the weighting; C-04.)
 
 ## C-03: ImageNet weights, feature maps and 3D convolution (2026-11-14)
 
@@ -458,6 +458,12 @@ and without weighting the classifier finds only a third of the metal and a sixth
 "retrain the fine-tuned networks without weighting" now carries this trade-off: it would likely
 raise macro-F1 and lower the recall of the rare contaminants. Which matters more is a requirement
 question for the student, not a tuning question.
+**Decision of 2026-11-15 (student).** Keep the balanced weighting; the fine-tuned networks are not
+retrained without it. Catching the contaminants is the purpose of the controller, so their recall
+counts for more here than macro-F1. The benchmark stays selected on macro-F1 (its WasteCNN entry is
+still `wastecnn_no_class_weighting`), and section 8 of `reports/classify/` states the trade-off as a
+design decision (sentence added to `tools/run_classify.py`; the report was rebuilt from the saved
+`results.json`, nothing retrained).
 
 ## D-01: detection benchmark, WasteYOLO-R18 against RetinaNet-R18 (2026-11-14)
 
@@ -526,4 +532,118 @@ all three runs are chosen on validation mAP@0.5:0.95 only. If the rerun is not b
 validation, the first run stays selected; its test numbers are reported either way. If the
 selection changes, the stages `evaluate` and `robustness` use the new detector (they read
 `models/detect/selected.json`), and they run after `detect` in the same `train.bat` call.
-**Result.** Pending.
+**Result** (run 2026-11-15, 19:06 to 20:55; `reports/detect/`). No gain. The rerun's validation
+mAP@0.5:0.95 peaked at epoch 25 (0.331, learning rate 0.0068) and then fell to 0.312 at epoch 60,
+while its training loss kept falling (38.3 to 29.8): in the low-rate end of the schedule the network
+fits the training frames better and the validation frames worse.
+
+| run | epoch kept | val mAP@0.5:0.95 | val mAP@0.5 | test mAP@0.5 | test mAP@0.5:0.95 | test purity error (points) |
+|---|---|---|---|---|---|---|
+| `wasteyolo_r18` (D-01) | 30 of 55 | **0.337** | 0.454 | 0.455 | 0.332 | 5.0 |
+| `wasteyolo_r18_e60` | 25 of 60 | 0.331 | 0.452 | 0.452 | 0.331 | 5.1 |
+
+**Decision** (by the rule above). The first run stays selected (`models/detect/selected.json`
+unchanged), so `evaluate` and `robustness` use the same detector as before. Reading: the early stop of
+D-01 did not cut off a gain; on 3,590 training frames the best weights come in the middle of the
+schedule. The difference between the two runs (0.006 on validation) is of the size one would expect
+from a second seed, so it is not read as an effect of the schedule.
+
+## S-01: segmentation, full run (2026-11-14 to 2026-11-15)
+
+**Question.** How well does the multi-task WasteYOLO-R18 outline objects on ZeroWaste-f (4 classes),
+and how close is its area purity of the cardboard stream to the annotated masks?
+**Setup.** `train.bat segment`, configuration `configs/segment.yaml`, ImageNet backbone, 2,999
+training frames. Epoch kept: best mean of validation mask mAP@0.5:0.95 and mIoU. The run was
+interrupted twice from outside (problem 19) and resumed from its checkpoint at epoch 38; it stopped
+early after epoch 65 of 100 (2026-11-15, 21:57). Test frames evaluated once. Report: `reports/segment/`.
+
+| split | box mAP@0.5 | mask mAP@0.5 | mask mAP@0.5:0.95 | mIoU (4 classes) | mean Dice | area-purity error (points) |
+|---|---|---|---|---|---|---|
+| val (epoch 40 kept) | 0.353 | 0.349 | 0.203 | 0.305 | 0.417 | |
+| test | 0.406 | 0.418 | 0.261 | 0.367 | 0.508 | 12.1 (median 6.2, bias +4.0) |
+
+**Reading.** `cardboard` (3,449 test objects) and `soft_plastic` reach IoU 0.55 to 0.56; `rigid_plastic`
+(IoU 0.15) and `metal` (0.21, 63 objects) are the weak classes, as in detection. The test split scores
+higher than validation on every measure; the splits are different stretches of the line, so the
+difference says more about the frames than about the model. The area-purity error is skewed: half
+the frames are within 6.2 points, but the 95th percentile is 46.7 (frames with few, large objects).
+**Decision.** None needed: there is one segmentation model, and `docs/DESIGN.md` section 8 set no mIoU
+target before the run; these numbers become the reference.
+
+## V-01: conditional VAE and the rare-class study (2026-11-15 to 2026-11-16)
+
+**Question.** Does the conditional VAE draw crops that look like their class, and does adding its
+samples of the rare classes (metal, cardboard, pet_oleo) to the training crops help WasteCNN?
+**Setup.** `train.bat vae`, `configs/vae.yaml`, fixed before the run: 15,225 real training crops at
+64x64, beta warmed up over 20 epochs; rare-class study with 1 synthetic crop per real rare crop, 2
+seeds, 40 epochs, WasteCNN reference settings (balanced class weighting); validation and test on real
+crops only. The first attempt diverged in epoch 1 (problem 20); the log-variance bound was added.
+Report: `reports/vae/`.
+**Result.** VAE kept at epoch 76 of 96 (early stop), validation reconstruction 6,825.5, KL 100.9.
+Samples labelled as their class by the selected WasteCNN: 0.127 on average (chance 0.125); `pead`
+0.953, every other class 0.047 or less. The samples are blurry blobs (figure `vae_samples.png`).
+
+| seed | test macro-F1, real only | real + samples | difference (95% interval, objects resampled) | test F1 metal | test F1 pet_oleo |
+|---|---|---|---|---|---|
+| 20261112 | 0.478 | 0.543 | +0.065 (+0.044 to +0.085) | 0.249 to 0.396 | 0.410 to 0.626 |
+| 20261113 | 0.466 | 0.534 | +0.068 (+0.041 to +0.094) | 0.241 to 0.427 | 0.379 to 0.545 |
+
+**Reading.** Adding the samples raised test macro-F1 with both seeds, mostly through the rare
+classes. The design does not say why: the samples are not recognisable as their class, and adding
+them also roughly halves the loss weight of each real rare-class crop, while this network is known to
+gain 0.080 macro-F1 from dropping class weighting (C-02, C-04). The generated report first said "the
+samples helped"; on 2026-11-16 its wording was corrected in `tools/run_vae.py` and the report was
+rebuilt from the saved `results.json` (no number changed).
+**Open.** A control run with copies of the real rare crops in place of the samples (same counts, so
+the same loss weights) would separate the content of the samples from the reweighting. About 15
+minutes of GPU time plus a small code change; needs the student's approval.
+
+## E-01: end-to-end evaluation of the application chain (2026-11-16)
+
+**Question.** Does the whole chain (JPEG read, detector, tracker, stream monitor, drawing) meet the
+speed and memory targets, how well does the tracker count objects, and how does the LSTM forecaster
+do on detector output instead of annotations?
+**Setup.** `train.bat evaluate`, SortWaste test split only; detector `wasteyolo_r18` at its quality-
+control score threshold 0.7 (chosen on validation in D-01). Report: `reports/benchmarks/`.
+**Result.**
+- Speed: 44.4 frames/s on the GPU in float32 (median 21.2 ms per frame, 95th percentile 31.5),
+  39.0 in float16, 7.7 on the CPU. Peak GPU memory allocated by PyTorch 110 MiB (the CUDA context is
+  not included). Both provisional targets are met (15 frames/s, 1.5 GB).
+- Counting: 1,199 objects counted against 839 annotated (+43%; +76 to +102 per scene), so tracks
+  break apart. Unique-object purity stays close to the annotated value (67 against 68%, 71 against
+  75%, 80 against 77%, 64 against 68%). **`metal`: 16 annotated, 0 counted**; `cardboard` 14 against
+  7. At the threshold 0.7 the chain does not count a single metal object in the test scenes,
+  consistent with the detector's low metal scores (best-F1 threshold for metal 0.035 in D-01).
+- Forecaster, purity error of the next 2 s: LSTM on annotations 6.37 points, LSTM on detections
+  11.39, persistence on detections 8.23. On detector features the LSTM is worse than persistence.
+**Reading.** Speed is not the problem; counting and the rare contaminants are. Candidates for weeks
+7 and 8, each a change that needs the student's approval: (a) a tracker that bridges missed frames,
+(b) per-class score thresholds for the contaminants instead of one threshold, (c) training the
+forecaster on detector features instead of annotations.
+
+## R-01: robustness and error analysis (2026-11-16)
+
+**Question.** How much do the selected detector (`wasteyolo_r18`) and classifier (GoogLeNet) lose
+under image corruptions and on another plant, and where does the detector fail?
+**Setup.** `train.bat robustness`, `configs/robustness.yaml` (approved 2026-11-15); test splits only,
+nothing chosen from them. Report: `reports/robustness/`.
+**Result.**
+
+| condition | detector mAP@0.5 (clean 0.455) | classifier macro-F1 (clean 0.655) |
+|---|---|---|
+| brightness x0.5 / x1.5 | 0.406 / 0.362 | 0.616 / 0.504 |
+| blur sigma 1.5 / 3.0 | 0.369 / **0.179** | 0.464 / **0.184** |
+| noise sigma 8 / 16 | 0.452 / 0.401 | 0.471 / 0.206 |
+| JPEG quality 30 / 10 | 0.436 / 0.291 | 0.570 / 0.354 |
+
+- Another plant: folded into the shared coarse streams, the detector's mAP@0.5 falls from 0.323 on
+  SortWaste test frames to 0.057 on ZeroWaste-f.
+- Error analysis at the quality-control threshold 0.7: recall 0.369 for medium and 0.524 for large
+  objects. Of the 215 annotated `metal` boxes, 3% are detected as metal, 26% as `ecal` and 62% are
+  missed; `cardboard` 7% found, 70% missed. 564 detections overlap no annotated object.
+**Reading.** Blur is the largest risk for both networks, then strong JPEG compression; the
+classifier, which sees crops at 128x128, is hit harder by noise than the detector. The detector does
+not carry to another line without new training data. The metal row explains the zero metal count of
+E-01: metal is mostly missed or taken for `ecal`. A per-class threshold would help only partly: even at
+the threshold that is best on test (an optimistic bound), metal F1 is 0.279, recall 0.260
+(`reports/detect/` section 3).

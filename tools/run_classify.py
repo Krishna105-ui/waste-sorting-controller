@@ -603,6 +603,12 @@ def write_report(path, R, cfg, smoke):
             add(f"- On WasteCNN, {wa['change']} raised validation macro-F1 by {wa['difference']:.3f}, beyond the seed "
                 "spread. ResNet-18 and GoogLeNet were trained only with the common setting, so their scores may be "
                 "below what the same networks reach with this change.")
+            if "class weighting" in wa["change"]:
+                add("- They were not retrained without class weighting, by design (the student's decision of "
+                    "2026-11-15, experiment log C-04): without it WasteCNN finds far fewer of the rare contaminants "
+                    "(validation recall of `metal` and `cardboard`), and catching contaminants is the purpose of the "
+                    "controller. Macro-F1 weights every class equally and so prefers the unweighted trade; the "
+                    "benchmark is still chosen on it, as designed.")
     add("")
     path.write_text("\n".join(L) + "\n", encoding="utf-8")
 

@@ -96,6 +96,9 @@ def train_vae(model, train, val, cfg, device, seed):
             x = torch.where(flip[:, None, None, None], x.flip(3), x)
             y = torch.as_tensor(train["labels"][idx], device=device)
             loss, rec, kl = vae_loss(model(x, y), x, beta)
+            if not torch.isfinite(loss):                # stop before a NaN step corrupts the weights
+                raise FloatingPointError(f"non-finite VAE loss at epoch {epoch + 1} (reconstruction "
+                                         f"{float(rec.detach())}, KL {float(kl.detach())}, beta {beta})")
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
@@ -150,9 +153,11 @@ def rare_study_reading(diffs):
     below = sum(d["ci"][1] < 0 for d in diffs)
     mean_d = float(np.mean([d["difference"] for d in diffs]))
     if above == n:
-        return f"With every seed the interval of the difference lies above zero (mean {mean_d:+.3f}): the samples helped."
+        return (f"With every seed the interval of the difference lies above zero (mean {mean_d:+.3f}): adding the "
+                "samples raised test macro-F1.")
     if below == n:
-        return f"With every seed the interval of the difference lies below zero (mean {mean_d:+.3f}): the samples hurt."
+        return (f"With every seed the interval of the difference lies below zero (mean {mean_d:+.3f}): adding the "
+                "samples lowered test macro-F1.")
     if above == 0 and below == 0:
         return (f"Every interval includes zero (mean difference {mean_d:+.3f}): on this test set the VAE samples "
                 "neither clearly help nor clearly hurt.")
@@ -216,6 +221,12 @@ def write_report(path, R, cfg, smoke):
                      [[n, f3(c["agreement"][i]), f3(c["real_recall"][i])] for i, n in enumerate(names)]))
         add("")
         add(f"Mean over classes: {c['mean_agreement']:.3f} (chance: {1 / len(names):.3f}).")
+        if c["mean_agreement"] < 2.0 / len(names):
+            known = [f"`{n}`: {c['agreement'][i]:.3f}" for i, n in enumerate(names) if c["agreement"][i] >= 0.5]
+            add("")
+            add("**Reading.** Near chance: this classifier does not recognise the samples as the class they were "
+                "drawn for" + (f" (more than half only for {', '.join(known)})" if known else "") + ". The samples carry rough "
+                "shape and colour (figure above), not features that tell the classes apart for this classifier.")
     else:
         add("Not measured: the stage \"classify\" has not been run.")
     add("")
@@ -245,8 +256,12 @@ def write_report(path, R, cfg, smoke):
     add("")
     add("**Reading.** " + s["reading"])
     add("")
-    add("Adding samples also changes the balanced loss weights: a rare class with twice the crops gets half the "
-        "weight per crop. The study measures the whole intervention, as it would be used.")
+    add("What the design does not separate: adding samples also changes the balanced loss weights (a rare class "
+        "with twice the crops gets about half the weight per real crop), and this network's macro-F1 is known to "
+        "depend on class weighting (experiment log C-02 and C-04: +0.080 without it). The study measures the whole "
+        "intervention, as it would be used; it does not show that the content of the samples is what helps (see "
+        "also section 2). A control with copies of real rare-class crops in place of the samples would separate "
+        "the two; it was not run.")
     add("")
     add("![rare-class study](vae_rare_study.png)")
     add("")

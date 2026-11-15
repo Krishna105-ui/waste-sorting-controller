@@ -10,12 +10,19 @@ draws crops of that class.
            channels, a last one to 3 channels, sigmoid
   loss     binary cross-entropy of the reconstruction, summed over pixels, plus beta times the
            KL divergence KL(N(mu, sigma^2) || N(0, I)) = -1/2 sum(1 + log sigma^2 - mu^2 - sigma^2)
+
+The log-variance is bounded to [-LOGVAR_LIMIT, LOGVAR_LIMIT]. Without the bound the first full run
+(2026-11-15) failed at step 9: with beta still 0 nothing holds log sigma^2 down, Adam moved it to 104,
+exp(104) overflows float32, and 0 * inf made the loss NaN. With the bound the limit is reached only in
+the first epochs; afterwards log sigma^2 stays inside about [-7.5, -0.5] (PROJECT_PROGRESS.md, problem 20).
 """
 from __future__ import annotations
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+LOGVAR_LIMIT = 10.0          # sigma between exp(-5) and exp(5); exp(10) is far from the float32 limit
 
 
 class ConditionalVAE(nn.Module):
@@ -43,7 +50,7 @@ class ConditionalVAE(nn.Module):
         onehot = F.one_hot(y, self.num_classes).float()
         planes = onehot[:, :, None, None].expand(-1, -1, x.shape[2], x.shape[3])
         h = torch.flatten(self.encoder(torch.cat([x, planes], 1)), 1)
-        return self.fc_mu(h), self.fc_logvar(h)
+        return self.fc_mu(h), self.fc_logvar(h).clamp(-LOGVAR_LIMIT, LOGVAR_LIMIT)
 
     def decode(self, z, y):
         onehot = F.one_hot(y, self.num_classes).float()

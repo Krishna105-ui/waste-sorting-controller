@@ -1,0 +1,73 @@
+{
+  "status": "finished",
+  "kind": "yolo",
+  "config": {
+    "batch_size": 16,
+    "momentum": 0.937,
+    "nesterov": true,
+    "warmup_epochs": 3,
+    "final_lr_fraction": 0.01,
+    "amp": true,
+    "ema_decay": 0.9999,
+    "clip_grad_norm": 10.0,
+    "eval_every": 5,
+    "eval_last": 10,
+    "conf": 0.001,
+    "nms_iou": 0.6,
+    "max_det": 100,
+    "augmentation": {
+      "enabled": true,
+      "scale": 0.5,
+      "translate": 0.1,
+      "flip_lr": 0.5,
+      "flip_ud": 0.5,
+      "brightness": 0.2,
+      "contrast": 0.2,
+      "saturation": 0.2
+    },
+    "kind": "yolo",
+    "epochs": 60,
+    "lr": 0.01,
+    "weight_decay": 0.0005,
+    "patience": 999,
+    "seed": 20261112,
+    "num_classes": 8,
+    "threads": 6
+  },
+  "parameters": 14870680,
+  "steps_per_epoch": 224,
+  "epochs_run": 60,
+  "stopped_early": false,
+  "best": {
+    "map50_95": 0.33101161960155356,
+    "map50": 0.452220368671852,
+    "epoch": 25
+  },
+  "last": {
+    "epoch": 60,
+    "lr_end": 0.00010000014984049506,
+    "train_loss": 29.80533,
+    "train_box": 0.58537,
+    "train_cls": 0.30183,
+    "train_dfl": 0.97564,
+    "train_positives": 2401.23661,
+    "nonfinite_steps": 0,
+    "train_seconds": 108.0,
+    "images_per_second": 33.2,
+    "val_map50": 0.42389,
+    "val_map50_95": 0.31198,
+    "eval_seconds": 13.0
+  },
+  "train_minutes": 100.31,
+  "images_per_second_mean": 35.9,
+  "peak_gpu_memory_allocated_mib": 2092,
+  "peak_gpu_memory_reserved_mib": 2714,
+  "imagenet_backbone": {
+    "tensors_copied": 100,
+    "values_copied": 11186112,
+    "parameter_values_copied": 11176512,
+    "ignored": [
+      "fc"
+    ]
+  }
+}

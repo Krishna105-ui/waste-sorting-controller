@@ -1,37 +1,49 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-15, 01:00. Weeks 4 and 5 (detection) finished; segmentation paused after epoch 37 of 100 (problem 19); the next `train.bat` call is prepared.
+Last updated: 2026-11-16, 00:20. Every pipeline stage has run in full; 231 tests pass with none skipped. Next: the student's decisions on the week 7-8 changes (see "Decisions needed"), then the week 8 documents.
 
 ## Current phase
 
-**Week 4 (CNN classification) is finished: 21 GPU runs, test macro-F1 0.655 for the selected
-GoogLeNet against 0.252 for the week-2 baseline.** **Detection (week 5) is finished: the selected
-WasteYOLO-R18 reaches test mAP@0.5 0.455 and a count-purity error of 5.0 points per 5 s window;
-both provisional targets are met.** The LSTM stage has run in full (CPU). The code of segmentation,
-the conditional VAE, quality control, the application and the end-to-end evaluation is written,
-unit-tested and smoke-tested.
+**All eleven pipeline stages have run in full** (the last three on 2026-11-16, 00:07).
 
-The overnight run (`train.bat`, started 18:17) finished `detect` at 22:40; `segment` then ran out of
-GPU memory on its first step (problem 18). The mask loss was fixed and checked on the heaviest real
-batches, and `train.bat` was restarted at 22:49. The run was stopped from outside twice because
-the laptop was low on system memory (problem 19): after epoch 3 (22:55) and, after resuming, after
-epoch 37 (23:59). Validation score so far (mean of mask mAP@0.5:0.95 and mIoU): 0.176 at epoch 5,
-0.251 at epoch 30, 0.242 at epoch 35; mask mAP@0.5 0.33, mIoU 0.30 to 0.32. The checkpoint is
-complete.
+- **Classification (week 4):** 21 GPU runs; the selected GoogLeNet reaches test macro-F1 0.655
+  against 0.252 for the week-2 baseline.
+- **Detection (week 5):** the selected WasteYOLO-R18 reaches test mAP@0.5 0.455 and a count-purity
+  error of 5.0 points per 5 s window; both provisional targets are met. The 60-epoch rerun (D-02)
+  did not beat it.
+- **Segmentation (week 5):** test mask mAP@0.5 0.418, mIoU 0.367 over 4 classes, area-purity error
+  12.1 points (S-01).
+- **Stream monitor (week 6):** LSTM purity error 6.37 points on annotation features (T-01).
+- **Conditional VAE (week 6):** trained (problem 20 fixed); its samples are recognised as their class
+  only at chance level; adding them raised the rare-class study's test macro-F1 by 0.067, for a
+  reason the design cannot separate (V-01).
+- **End to end (week 7):** 44.4 frames/s on the GPU, 110 MiB GPU memory; both targets met. The
+  tracker over-counts by 43%, the chain counts none of the 16 metal objects at its threshold, and on
+  detector features the LSTM is worse than persistence (E-01).
+- **Robustness (week 8):** blur is the largest risk (detector mAP@0.5 0.455 to 0.179 at sigma 3);
+  on another plant the detector's coarse mAP@0.5 falls from 0.323 to 0.057 (R-01).
 
-**Next `train.bat` call (to be started in its own Command Prompt window, about 4.5 hours):**
-`detect` trains only the approved WasteYOLO-R18 rerun (D-02, about 1.7 h with re-evaluation;
-the two finished runs are kept), then `segment` resumes at epoch 38 (up to about 1.8 h), then
-`vae` (about 30 min), `evaluate` (about 15 min) and the approved `robustness` stage (about
-10 min). The `train.bat` with the stage `robustness` is now in place (2026-11-15, 00:55).
+**How the last runs went (2026-11-15 to 16).** The student started `train.bat` at 19:05 in a Command
+Prompt window: `detect` (D-02) finished at 20:55, `segment` resumed at epoch 38 and finished at 21:59.
+`vae` failed in its first epoch (problem 20); after the fix, `train.bat` was started again at 23:31 in
+its own window (opened from the Claude Code session at the student's request, problem 21) and
+finished `vae`, `evaluate` and `robustness` at 00:07.
 
 GPU runs of weeks 4 to 6 were approved by the student on 2026-11-14, each after a passing smoke
 test. Week 7-8 GPU runs, new downloads and architecture changes still need approval.
 
-**Language: Python**, on the student's statement of 2026-11-13 that it is permitted. The written
-compendium still says "C, C++ or Java", so the permission should be confirmed by the instructor in
-writing (`REQUIREMENTS_TRACEABILITY.md`, row L1; `docs/DESIGN.md`, section 0).
+**Language: Python**, on the student's statement of 2026-11-13 that it is permitted; accepted
+deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`, row L1).
+
+## Decisions needed (week 7-8 candidates, each needs the student's approval)
+
+| Candidate | Why | Cost |
+|---|---|---|
+| (a) Tracker that bridges missed frames | it counts 1,199 objects for 839 annotated (+43%, E-01) | code change, no training |
+| (b) Per-class score thresholds for the contaminants | at the single threshold 0.7 the chain counts 0 of 16 metal objects (E-01); even the best threshold on test gives metal F1 only 0.279 (R-01), so it helps partly | code change, no training |
+| (c) Train the forecaster on detector features | on detections the LSTM's purity error is 11.39 points against 8.23 for persistence (E-01) | about 5 min CPU |
+| (d) VAE control run: copies of real rare crops instead of samples | separates the samples' content from the reweighting (V-01) | about 15 min GPU, small code change |
 
 ## Completed and verified
 
@@ -41,19 +53,22 @@ writing (`REQUIREMENTS_TRACEABILITY.md`, row L1; `docs/DESIGN.md`, section 0).
 | Hardware and software inspection | `docs/DESIGN.md` section 1 | `setup.bat` |
 | Dataset audit, dataset card | `reports/dataset_audit/`, `docs/DATASET_CARD.md` | `train.bat audit` (17 s from cache) |
 | GPU feasibility probe | `reports/hardware/` | `train.bat probe` (about 25 min) |
-| Batch stage runner, environment check | `train.bat` (10 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
+| Batch stage runner, environment check | `train.bat` (11 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
 | Data preparation (week 1) | `tools/prepare_data.py`, `reports/prepare/PREPARE_REPORT.md` | `train.bat prepare` (100 s) |
 | Neurons, MLP with hand-written backpropagation, gradient checks, tensor sandbox, SVD, baseline classifiers (week 2) | `wsc/fundamentals/`, `wsc/tensor_math/`, `reports/fundamentals/` | `train.bat fundamentals` (about 7 min) |
 | Optimizer, activation and initialization studies; Hebb, Oja, competitive learning, delta rule, RBM, Hopfield (week 3) | `wsc/learning_rules/`, `reports/learning/` | `train.bat learning` (about 1 min) |
 | **CNN classification (week 4)**: WasteCNN, ResNet-18 and GoogLeNet with ImageNet weights, ResNet-18 from scratch, 11 one-factor experiments, 2D feature maps, 3D convolution | `reports/classify/CLASSIFY_REPORT.md` (10 figures), `models/classify/` | `train.bat classify` (145 min; a rerun skips finished runs: 2.5 min) |
 | **LSTM stream monitor (week 6)**: stacked LSTM against tanh RNN, persistence and moving average | `reports/lstm/LSTM_REPORT.md` (3 figures) | `train.bat lstm` (about 2 min, CPU) |
-| Detectors, segmentation, VAE, quality control, application, end-to-end evaluation: written and smoke-tested | `wsc/models/`, `wsc/train/`, `wsc/quality_control/`, `wsc/app/`, `tools/run_*.py` | `train.bat smoke`, `test.bat` |
 | Detector learning checks on 256 frames | `docs/EXPERIMENT_LOG.md` D-00 | |
-| **Object detection (week 5)**: WasteYOLO-R18 and RetinaNet-R18 trained in full, benchmark, per-class AP, speed, purity and alerts on the test scenes | `reports/detect/DETECT_REPORT.md` (4 figures, 4 sample frames), `models/detect/`, D-01 | `train.bat detect` (264 min; a rerun skips finished runs); 7 result checks in `tests/test_detect_artifacts.py` pass |
-| Unit tests: 230, all passing; 22 of them wait for the runs of weeks 5 to 8 | `tests/` (25 files) | `test.bat` (1 to 3 min) |
+| **Object detection (week 5)**: WasteYOLO-R18 and RetinaNet-R18 trained in full, the 60-epoch rerun (D-02), benchmark, per-class AP, speed, purity and alerts on the test scenes | `reports/detect/DETECT_REPORT.md` (4 figures, 4 sample frames), `models/detect/`, D-01, D-02 | `train.bat detect` (264 min plus 100 for D-02; a rerun skips finished runs); `tests/test_detect_artifacts.py` passes |
+| **Segmentation (week 5)**: multi-task WasteYOLO-R18, semantic and instance masks, area purity | `reports/segment/SEGMENT_REPORT.md` (4 figures, 3 sample frames), `models/segment/`, S-01 | `train.bat segment` (about 2 h); `tests/test_segment_artifacts.py` passes |
+| **Conditional VAE and rare-class study (week 6)** | `reports/vae/VAE_REPORT.md` (5 figures), `models/vae/`, V-01 | `train.bat vae` (32 min); `tests/test_vae_artifacts.py` passes |
+| **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
+| **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
+| Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
+| Unit tests: 231, all passing, none skipped | `tests/` (25 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
-| Week 8 stage `robustness` (corruptions, cross-dataset, error analysis): written and smoke-tested, not run | `tools/run_robustness.py`, `wsc/evaluation/robustness.py` | added to `train.bat` after the overnight run |
-| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00, D-01, S-00 | |
+| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, E-01, R-01 | |
 
 ## Measurements made so far
 
@@ -68,7 +83,7 @@ between val and test. Object crops 15,225 / 3,384 / 3,314 from 3,824 / 854 / 839
 differences to 2.1e-10; baseline MLP on 64 SVD features, test macro-F1 0.252 (0.231 to 0.273),
 majority class 0.051. Details in the two reports and in the experiment log, F-01 to L-10.
 
-**Classification** (week 4, `reports/classify/`, experiment log C-01 to C-03). Test macro-F1 per
+**Classification** (week 4, `reports/classify/`, experiment log C-01 to C-04). Test macro-F1 per
 crop, 95% interval from resampling whole objects:
 
 | model | parameters | val | test per crop | test per object |
@@ -85,7 +100,8 @@ crop, 95% interval from resampling whole objects:
   validation gap growing from 0.04 to 0.57; dropout and Xavier against He initialisation make no
   measurable difference; **training without class weighting is +0.080 better** in macro-F1, but
   finds far fewer of the rare contaminants (metal recall 0.74 to 0.32; C-04). The fine-tuned
-  networks were trained only with class weighting (open point below).
+  networks keep the class weighting and are not retrained without it (the student's decision of
+  2026-11-15, C-04): catching contaminants matters more here than macro-F1.
 - Weakest class: `cardboard` (F1 0.345, a third of its crops called `pead`).
 - 3D convolution over 8 frames equals its loop definition to 2.2e-16; on this belt edges single out
   objects better than motion (3.81 against 2.33).
@@ -93,46 +109,72 @@ crop, 95% interval from resampling whole objects:
 **Stream monitor** (week 6, `reports/lstm/`, T-01). Test purity error of the next 2 s, in
 percentage points: LSTM 6.37, tanh RNN 5.74, persistence 7.29, moving average 7.74. Both learned
 models beat both baselines; the smaller RNN beats the LSTM. The application keeps the LSTM (the
-student's decision).
+student's decision). On detector features instead of annotations: LSTM 11.39, persistence 8.23 (E-01).
 
-**Detection** (week 5, `reports/detect/`, D-01). SortWaste test frames, 8 classes:
+**Detection** (week 5, `reports/detect/`, D-01, D-02). SortWaste test frames, 8 classes:
 
 | model | epochs run | val mAP@0.5 | test mAP@0.5 | test mAP@0.5:0.95 | ms per frame | test purity error |
 |---|---|---|---|---|---|---|
-| WasteYOLO-R18 (**selected**) | 55 of 100 (early stop, kept 30) | 0.454 | 0.455 | 0.332 | 13.6 (fp32) | 5.0 points |
-| RetinaNet-R18 | 60 of 60 | 0.419 | 0.438 | 0.284 | 21.1 (fp16) | 5.7 points |
+| WasteYOLO-R18 (**selected**) | 55 of 100 (early stop, kept 30) | 0.454 | 0.455 | 0.332 | 13.4 (fp32) | 5.0 points |
+| RetinaNet-R18 | 60 of 60 | 0.419 | 0.438 | 0.284 | 25.4 (fp16) | 5.7 points |
+| WasteYOLO-R18, 60 epochs (D-02) | 60 of 60 (kept 25) | 0.452 | 0.452 | 0.331 | 14.1 (fp32) | 5.1 points |
 
 - Both provisional targets met by WasteYOLO-R18 (mAP@0.5 0.45, purity error 8 points), the mAP
   target only just.
-- Rare contaminants are the weak point: test AP@0.5 `cardboard` 0.038 (14 objects), `metal` 0.197
-  (16 objects). Frequent classes: `pet` 0.764, `ecal` 0.659.
+- Rare contaminants are the weak point: test AP@0.5 `cardboard` 0.038 (14 objects), `metal` 0.198
+  (16 objects). Frequent classes: `pet` 0.764, `ecal` 0.660.
 - Alerts (contaminant share above 35% in a 5 s window): WasteYOLO raised 10, 4 were due, all 4
   found. At its quality-control threshold it under-counts (bias -3.2 points).
-- WasteYOLO stopped early with its learning rate still at 0.0045 (cosine schedule over 100 epochs):
-  a rerun with a fitted schedule is a candidate (outstanding issues).
-- Speed per 640x384 frame including decoding and NMS, median: WasteYOLO 13.6 ms in float32 (73
-  frames/s), slower in float16 (18.3 ms).
+- WasteYOLO stopped early with its learning rate still at 0.0045. A rerun whose cosine schedule
+  ends inside 60 epochs (D-02) was not better: validation mAP@0.5:0.95 peaked at epoch 25 (0.331
+  against 0.337) and then fell while the training loss kept falling. The first run stays selected.
+- Speed per 640x384 frame including decoding and NMS, median (as re-measured on 2026-11-15): WasteYOLO
+  13.4 ms in float32 (75 frames/s), slower in float16 (16.3 ms).
+
+**Segmentation** (week 5, `reports/segment/`, S-01). Multi-task WasteYOLO-R18 on ZeroWaste-f, 4
+classes; 65 of 100 epochs (early stop, kept 40), 15.4 ms per frame (fp32).
+
+| split | mask mAP@0.5 | mask mAP@0.5:0.95 | mIoU (4 classes) | mean Dice | area-purity error |
+|---|---|---|---|---|---|
+| val | 0.349 | 0.203 | 0.305 | 0.417 | |
+| test | 0.418 | 0.261 | 0.367 | 0.508 | 12.1 points (median 6.2) |
+
+- Per-class test IoU: `cardboard` 0.547, `soft_plastic` 0.561, `metal` 0.208, `rigid_plastic` 0.152.
+
+**Conditional VAE** (week 6, `reports/vae/`, V-01). Kept at epoch 76 of 96; validation reconstruction
+6,825.5, KL 100.9. Samples labelled as their class by WasteCNN: 0.127 (chance 0.125). Rare-class
+study, test macro-F1 real only against real + samples: 0.478 to 0.543 and 0.466 to 0.534 (two seeds,
+both intervals of the difference above zero).
+
+**End to end** (week 7, `reports/benchmarks/`, E-01). Whole chain per frame (JPEG read, detector,
+tracker, monitor, drawing): GPU float32 21.2 ms median (44.4 frames/s), float16 39.0 frames/s, CPU
+7.7 frames/s; peak GPU memory 110 MiB allocated. Tracker: 1,199 objects counted for 839 annotated;
+`metal` 0 of 16.
+
+**Robustness** (week 8, `reports/robustness/`, R-01). Detector mAP@0.5 / classifier macro-F1, clean
+0.455 / 0.655: blur sigma 3 0.179 / 0.184, JPEG quality 10 0.291 / 0.354, noise sigma 16 0.401 /
+0.206. Another plant (ZeroWaste-f, coarse classes): 0.057 against 0.323. Annotated `metal` boxes:
+3% detected as metal, 26% as `ecal`, 62% missed.
 
 **Hardware**: every planned network fits in the 4 GB GPU with mixed precision. Peak GPU memory:
 classifiers 0.6 to 1.6 GB, detectors 1.2 to 2.1 GB allocated in the full runs, multi-task
-segmentation 2.3 GB on its heaviest batch (S-00).
+segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 ## Tests run
 
 | Test | Result |
 |---|---|
-| `test.bat`: 229 unit tests | all passed (2026-11-14); 29 skipped until their stages have run (artifact tests of detect, segment, vae, evaluate, robustness) |
-| Since then: 1 new test (per-image mask loss = batched formula, S-00); the 7 detection result tests run on the real results | passed (2026-11-14, 23:00) |
+| `test.bat`: 231 unit tests | all passed (2026-11-16, 00:10), none skipped: every artifact test now checks the stored results of its stage |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
 | ... detection (19 tests) | IoU, CIoU, NMS, COCO-style AP on hand-computed cases; task-aligned and RetinaNet assignment; box coding round trip; losses |
-| ... segmentation, sequence, VAE, quality control, application | Dice, mIoU, area purity by hand; hand-written LSTM and RNN steps equal PyTorch's; KL by hand; tracker and purity windows by hand; the application chain on real frames of two sizes |
-| ... stored results of week 4 (9 tests) | selection used validation only and the test split is read after it; ablation flags follow the seed spread; the stored weights reproduce the reported test scores |
-| ... stored results of weeks 5 to 7 (30 tests, 5 already active for the LSTM) | kept epochs and selections re-derived from the run files; the test split is read only after every decision; semantic scores from the stored confusion matrices; latency percentiles from the stored latencies; every "met / not met" sentence against its number. Dry-run on the smoke outputs with `WSC_ARTIFACT_SUFFIX=_smoke` |
-| `train.bat classify`, `lstm`, `smoke`; `train.bat` up to `classify` | passed |
-| All 10 figures of the classification report inspected by eye | readable; three report sentences were not supported by the data and were rewritten (problems 13 and 16) |
+| ... segmentation, sequence, VAE, quality control, application | Dice, mIoU, area purity by hand; per-image mask loss equals the batched formula; hand-written LSTM and RNN steps equal PyTorch's; KL by hand; bounded log-variance keeps the VAE loss finite; tracker and purity windows by hand; the application chain on real frames of two sizes |
+| ... stored results of weeks 4 to 8 | selection used validation only and the test split is read after it; kept epochs re-derived from the run files; the stored weights reproduce the reported scores; semantic scores from the stored confusion matrices; latency percentiles from the stored latencies; every "met / not met" sentence and every written reading against its number |
+| `train.bat`, all eleven stages; `train.bat smoke` | passed (the full stages on 2026-11-14 to 16) |
+| Figures inspected by eye | all 10 of the classification report; VAE samples and reconstructions; a robustness failure frame. Report sentences not supported by the data were rewritten (problems 13, 16 and 22) |
 
-Not tested: `setup.bat install` (it would run pip against the network; everything is installed here).
+Not tested: `setup.bat install` (it would run pip against the network; everything is installed
+here); `run.bat` with the trained models (its chain ran with them inside `evaluate`).
 
 ## Problems met and how they were handled
 
@@ -182,13 +224,34 @@ Not tested: `setup.bat install` (it would run pip against the network; everythin
     2 minutes showed 3.8 to 4.1 GB of RAM free throughout and the training process steady at
     6.6 GB (no growth). Long runs must therefore be started in their own Command Prompt window,
     which the Claude Code session cannot stop.
+20. **The first full VAE run failed at step 9 of epoch 1** (2026-11-15, 21:59) with a CUDA
+    device-side assert in the binary cross-entropy. Replayed with a check after every step
+    (scratchpad script): the encoder's log-variance had reached 103.7, `exp` overflowed float32,
+    the KL term became inf, and with beta still 0 in the first warm-up epoch the loss was
+    0 · inf = NaN; the NaN step corrupted the weights. Nothing holds the log-variance down while
+    beta is 0, and Adam moves a 4,096-input linear layer by tens per step. Two fixes were tried
+    for 35 epochs on the full training data: a warm-up that never uses beta 0 only just survived
+    (log-variance 22, KL 381,944 in epoch 1), while bounding the log-variance to [-10, 10] was
+    stable, with the bound active only in the first epochs (afterwards about [-7.5, -0.5]) and a
+    lower training loss at epoch 35 (7,007 against 7,056). The bound is in
+    `wsc/models/vae.py`; `tools/run_vae.py` now stops with a clear message on a non-finite loss;
+    `tests/test_vae.py` has a test for it. The 1,200-crop smoke run had not shown the problem.
+    Lesson: smoke subsets miss rare numerical failures; before a long run of a new model, its
+    first epochs should be replayed on the full data with finiteness checks.
+21. **A `train.bat` window opened from the Claude Code session said "'train.bat' is not
+    recognized"** (2026-11-15, 23:27). Windows opened from that session inherit
+    `NoDefaultCurrentDirectoryInExePath=1`, so cmd does not look in the current folder. Started
+    again as `.\train.bat` at 23:31. The student's own Command Prompt does not have the setting.
+22. **The VAE report's reading "the samples helped" claimed more than the design shows** (V-01):
+    the samples are recognised as their class only at chance level, and adding them also changes
+    the class weights. The wording in `tools/run_vae.py` was corrected and the report rebuilt from
+    the saved results (no number changed); the artifact test checks the new reading.
 
 ## Outstanding issues
 
 | Issue | Needed from |
 |---|---|
-| WasteYOLO-R18 rerun (D-02) and the stage `robustness`: approved 2026-11-15, configured, waiting for the next `train.bat` call | the student starts `train.bat` in a Command Prompt window |
-| **Fine-tuned classifiers without class weighting?** WasteCNN gained 0.080 macro-F1 without it, but its recall of the rare contaminants fell (metal 0.74 to 0.32, cardboard 0.41 to 0.16; experiment log C-04). Recommended on 2026-11-15: keep the weighting (catching contaminants is the purpose of the system) and report the trade-off as a design decision | the student's decision (not taken yet) |
+| The four candidates under "Decisions needed" | the student's approval, one by one |
 | SortWaste publishes no licence; check sheets and several report figures show SortWaste crops | decision whether the repository will be public; possibly an email to the authors |
 | ZeroWaste licence statements conflict (CC BY-NC 4.0 vs CC BY 4.0) | none; treated as non-commercial |
 | ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it |
@@ -199,34 +262,38 @@ Not tested: `setup.bat install` (it would run pip against the network; everythin
 Resolved: the ImageNet weights (95 MB) were downloaded and the week 4-6 GPU runs approved
 (2026-11-14). Python: the student confirmed again on 2026-11-15 that it is permitted and will not
 seek a written confirmation (traceability L1, accepted deviation). Git: local repository created
-on 2026-11-15 with the student's approval; nothing is pushed anywhere. The application keeps the stacked LSTM, although the tanh RNN scores better (purity
-error 5.74 against 6.37 points): the student's decision of 2026-11-14 (T-01). The headless OpenCV build needs no replacement: the application shows video in a
-Tkinter window (`docs/DESIGN.md` 4.1).
+on 2026-11-15 with the student's approval; nothing is pushed anywhere. Class weighting: the
+fine-tuned classifiers keep it and are not retrained without it (the student's decision of
+2026-11-15, C-04); `reports/classify/` section 8 states it as a design decision. The application
+keeps the stacked LSTM, although the tanh RNN scores better (purity error 5.74 against 6.37
+points): the student's decision of 2026-11-14 (T-01). The headless OpenCV build needs no
+replacement: the application shows video in a Tkinter window (`docs/DESIGN.md` 4.1). D-02, `vae`,
+`evaluate` and `robustness` ran on 2026-11-15 and 16.
 
 ## Deliverables (the 24 items of the brief)
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | partially implemented: every stage is written and smoke-tested; segmentation, VAE and evaluation are running |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 231 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** for everything that exists (229 tests; the artifact tests of weeks 5 to 8 are written and wait for their runs) |
+| 5 | Gradient and unit tests | **completed and tested** (231 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
-| 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 for comparison (`models/detect/`, D-01) |
-| 8 | Segmentation implementation | partially implemented: written, smoke-tested; full run at epoch 37 of 100, paused (problems 18 and 19) |
-| 9 | LSTM temporal monitoring module | **completed and tested** on annotation features (T-01); the run on detector features is part of `evaluate` |
-| 10 | VAE/GAN module | partially implemented: written, smoke-tested; full run queued |
-| 11 | Purity and contamination controller | partially implemented: evaluated on detections (test purity error 5.0 points, 4 of 4 due alerts raised, 6 false); counting with the tracker follows in `evaluate` |
-| 12 | Command-line or desktop application | partially implemented: `run.bat` with demo, video, image and camera modes, tested with the smoke-run detector |
-| 13 | Saved model weights | partially implemented: baselines, 21 classifier runs, LSTM, both detectors; segmentation and VAE weights follow |
-| 14 | Training and evaluation logs | partially implemented: one folder per run with metrics per epoch (`experiments/`) |
-| 15 | Confusion matrices and metric visualizations | partially implemented: classification complete (10 figures); detection: curves, per-class AP, precision-recall, purity (4 figures); the detection confusion matrix is part of `robustness`; segmentation follows |
+| 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
+| 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
+| 9 | LSTM temporal monitoring module | **completed and tested** on annotation features (T-01); on detector features it is worse than persistence (E-01), candidate (c) |
+| 10 | VAE/GAN module | **completed and tested** (V-01); the samples are not recognisable as their class, which the report states |
+| 11 | Purity and contamination controller | **completed and tested**, with measured weaknesses: tracker over-counts by 43%, no metal counted at threshold 0.7 (E-01); candidates (a) and (b) |
+| 12 | Command-line or desktop application | partially implemented: `run.bat` with demo, video, image and camera modes; its chain ran with the trained detector in `evaluate` (44.4 frames/s), `run.bat` itself not yet tried with the trained models |
+| 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
+| 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
+| 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
 | 16 | Dataset documentation | **completed and tested** |
-| 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; classifiers documented in their report; model card in week 8 |
+| 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; each model documented in its report; model card in week 8 |
 | 18 | Technical report | pending (the generated reports and the experiment log are its raw material) |
 | 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
-| 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 21 entries) |
+| 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 26 entries; week 7-8 entries follow) |
 | 21 | Demonstration instructions | partially implemented: `README.md` section "The application"; demo plan in week 8 |
 | 22 | Individual contribution record | pending |
 | 23 | Reproducibility instructions | partially implemented (`README.md`, seeds, `setup.bat`, `train.bat`, `test.bat`) |
@@ -234,13 +301,8 @@ Tkinter window (`docs/DESIGN.md` 4.1).
 
 ## Next steps
 
-1. Paused on 2026-11-15 at the student's request: the run starts when the student says CONTINUE. The
-   student then starts `train.bat` in a Command Prompt window (about 4.5 hours, see above).
-2. While it runs: check each stage as it finishes (figures by eye, report sentences against the
-   numbers, artifact tests) and write the log entries D-02, segmentation, VAE, evaluation and
-   robustness. Meanwhile, no GPU work: drafts of the technical report, model card, user guide and
-   demo plan.
-3. After the run: `test.bat`, update this file and the traceability, commit.
-
-Week 8: robustness tests, error analysis, technical report, metric dashboard, model card, user
-guide, demo plan, contribution record, final clean rerun.
+1. The student decides on the candidates (a) to (d) under "Decisions needed".
+2. Try `run.bat` with the trained models (demo mode on the test scenes).
+3. Commit the state of 2026-11-16 (the student's go-ahead for each commit).
+4. Week 8 documents, no GPU needed: technical report, model card, user guide, demo plan, metric
+   dashboard, final architecture diagram, contribution record; then a final clean rerun.
