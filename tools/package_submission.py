@@ -109,6 +109,7 @@ def main():
                 f"Trained weights: {len(weights)} files under models/ (the selected models and every compared run).",
                 "Start with README.md; the report is docs/REPORT.md, the dashboard reports/dashboard.html.",
                 "Run the application: run.bat (command prompt) or gui.bat (window); the user guide is docs/USER_GUIDE.md.",
+                "test.bat runs all tests here too; the ones that need the prepared data skip (21 when this archive was made).",
                 "",
                 "Not included, and why:",
                 "  raw datasets (ZeroWaste-f, SortWaste) and the prepared data: their licences (docs/DATASET_CARD.md section 2);",

@@ -33,6 +33,8 @@ class BaselineArtifactsTest(unittest.TestCase):
 
     def test_saved_weights_reproduce_the_reported_test_scores(self):
         """Load the stored PCA and weights, classify the test crops again, compare with the report."""
+        if not (crop_data.CROP_DIR / "crops_test.csv").exists():
+            self.skipTest("no prepared crops (an unpacked submission has none): run 'train.bat prepare' first")
         features = self.results["config"]["features"]
         k = int(features["components"])
         test = crop_data.load_split("test")

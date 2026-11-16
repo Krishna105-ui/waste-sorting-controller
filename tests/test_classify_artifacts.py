@@ -95,6 +95,8 @@ class ClassifyArtifactsTest(unittest.TestCase):
 
     def test_stored_weights_reproduce_the_test_score(self):
         """Reload the selected WasteCNN (on the CPU, float32) and the overall choice (GPU if present)."""
+        if not (crop_data.CROP_DIR / "crops_test.csv").exists():
+            self.skipTest("no prepared crops (an unpacked submission has none): run 'train.bat prepare' first")
         test = crop_data.load_split("test")
         groups = ["wastecnn", self.r["selected_overall"]]
         for group in dict.fromkeys(groups):

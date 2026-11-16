@@ -311,6 +311,12 @@ prepared SortWaste frames).
     without showing it. The menu now shows the annotated image in a window until it is closed
     (`--show`), and the console lists the objects per class and the purity (tested with a
     stand-in window).
+27. **The first submission zip, unpacked in a fresh folder, did not show its own state** (found by
+    unpacking and running it, 2026-11-17): `train.bat status` listed every stage as not run, because
+    the stage markers are not in Git, and two artifact tests failed instead of skipping without the
+    prepared crops, which the zip leaves out. The markers are now packed, the two tests skip with a
+    message, and the unpacked copy passes `test.bat` (270 tests, 21 skipped) and runs the
+    application on a belt image with the same result as the original folder.
 
 ## Outstanding issues
 
