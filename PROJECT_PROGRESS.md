@@ -5,7 +5,7 @@ Last updated: 2026-11-16, 21:30. The student's two decisions on Q-01 are carried
 
 ## Current phase
 
-**All twelve pipeline stages have run in full** (`qc` and the reruns of `vae` and `evaluate` on 2026-11-16, 00:42 to 01:00).
+**All thirteen pipeline stages have run in full** (the last added, `dashboard`, on 2026-11-16 at 23:23).
 
 - **Classification (week 4):** 21 GPU runs; the selected GoogLeNet reaches test macro-F1 0.655
   against 0.252 for the week-2 baseline.
@@ -70,7 +70,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Hardware and software inspection | `docs/DESIGN.md` section 1 | `setup.bat` |
 | Dataset audit, dataset card | `reports/dataset_audit/`, `docs/DATASET_CARD.md` | `train.bat audit` (17 s from cache) |
 | GPU feasibility probe | `reports/hardware/` | `train.bat probe` (about 25 min) |
-| Batch stage runner, environment check | `train.bat` (12 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
+| Batch stage runner, environment check | `train.bat` (13 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
 | Data preparation (week 1) | `tools/prepare_data.py`, `reports/prepare/PREPARE_REPORT.md` | `train.bat prepare` (100 s) |
 | Neurons, MLP with hand-written backpropagation, gradient checks, tensor sandbox, SVD, baseline classifiers (week 2) | `wsc/fundamentals/`, `wsc/tensor_math/`, `reports/fundamentals/` | `train.bat fundamentals` (about 7 min) |
 | Optimizer, activation and initialization studies; Hebb, Oja, competitive learning, delta rule, RBM, Hopfield (week 3) | `wsc/learning_rules/`, `reports/learning/` | `train.bat learning` (about 1 min) |
@@ -84,7 +84,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01, Q-02 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 255, all passing, none skipped | `tests/` (27 files) | `test.bat` (1 min) |
+| Unit tests: 263, all passing, none skipped | `tests/` (28 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02 | |
 
@@ -200,7 +200,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 255 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 263 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
 | ... stage `qc` (14 + 5 tests) | the detection filter, motion tracking, the belt shift (common shift against entering and leaving objects, median refinement, fallback to the last shift) and the belt tracker (objects that move more than their size, missed frames), windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
@@ -331,11 +331,11 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 255 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 263 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (255 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (263 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
@@ -345,7 +345,7 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 | 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32 |
 | 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
-| 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
+| 15 | Confusion matrices and metric visualizations | **completed**: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); the metric dashboard (2026-11-16): `reports/dashboard.html`, built by the stage `dashboard` from the stored results of every stage (`tools/build_dashboard.py`, `tests/test_dashboard.py`) |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | **completed** (2026-11-16): `docs/MODEL_CARD.md` (the deployed detector and forecaster with their settings; the other trained models in its section 10); designs in `docs/DESIGN.md` section 3; each model in its report and in `docs/REPORT.md` |
 | 18 | Technical report | **completed** as a complete draft (2026-11-16), awaiting the student's review: `docs/REPORT.md`, a summary and 13 chapters mapped to the compendium's rubric, every number traced to a stage report or experiment-log entry |
@@ -364,7 +364,7 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 |---|---|
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
 | 18 Nov | chapters 9 to 13 and the summary; model card; user guide (all done on the 16th) |
-| 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content |
+| 19 Nov | metric dashboard (a `train.bat` stage; done on the 16th), as-built architecture diagram, demo plan, presentation content |
 | 20 Nov | contribution record (needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit; the submission zip (a batch file builds it) |
 | 21 Nov | submission |
 

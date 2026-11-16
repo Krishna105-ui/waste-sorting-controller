@@ -1,0 +1,36 @@
+# Provisional acceptance targets, set before any training (docs/DESIGN.md section 8, 2026-11-12).
+# Read by the stage "dashboard" (tools/build_dashboard.py). The stages that write "met / not met"
+# into their own reports use the same values; tests/test_dashboard.py checks that they agree.
+# No target was set for segmentation (mIoU) before its run (experiment log S-01).
+
+targets:
+  - id: detection
+    need: Find the objects on the belt
+    measure: detection mAP@0.5, SortWaste test
+    at_least: 0.45
+    digits: 3
+    source: D-01, reports/detect/
+  - id: classification
+    need: Name the material
+    measure: macro-F1 over 8 classes, object crops
+    at_least: 0.40
+    digits: 3
+    source: C-01, reports/classify/
+  - id: purity
+    need: A purity reading an operator can use
+    measure: count-purity error per 5 s window (points)
+    at_most: 8
+    digits: 2
+    source: Q-02, reports/qc/
+  - id: speed
+    need: Keep up with the belt
+    measure: frames per second of the whole chain, laptop GPU
+    at_least: 15
+    digits: 1
+    source: E-01, reports/benchmarks/
+  - id: memory
+    need: Run on a 4 GB GPU
+    measure: peak GPU memory at inference (MiB)
+    at_most: 1536
+    digits: 0
+    source: E-01, reports/benchmarks/

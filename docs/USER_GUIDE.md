@@ -123,7 +123,7 @@ train.bat help         :: every stage with its run time and outputs
 train.bat detect       :: one stage
 train.bat qc --force   :: run a finished stage again
 train.bat smoke        :: every stage on a small subset, to check the installation (about 15 minutes)
-test.bat               :: all 255 tests (about a minute)
+test.bat               :: all 263 tests (about a minute)
 ```
 
 | Stage | Makes | Time on the development laptop |
@@ -137,6 +137,7 @@ test.bat               :: all 255 tests (about a minute)
 | `qc` | the settings the application uses: threshold, tracker, forecaster | 3 minutes |
 | `vae` | the conditional VAE and its study | about 30 minutes |
 | `evaluate`, `robustness` | speed, counting, robustness | minutes |
+| `dashboard` | `reports\dashboard.html`: every headline number in one page | seconds |
 
 **Long runs:** start `train.bat` in its own Command Prompt window, close the browser and other large
 programs (the laptop has 16 GB of RAM), and run one GPU stage at a time. Every training stage saves a

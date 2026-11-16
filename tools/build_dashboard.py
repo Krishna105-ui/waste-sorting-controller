@@ -1,0 +1,434 @@
+#!/usr/bin/env python3
+"""Stage "dashboard": week 8. One page with the headline numbers of every stage (requirement CT10d).
+
+Reads only what the stages stored (reports/<stage>/results.json, configs/acceptance.yaml) and writes a
+self-contained HTML page: no network, no scripts from elsewhere, so it opens from the submitted folder.
+
+    reports/dashboard.html          the dashboard (links to every stage report and figure)
+    python tools/build_dashboard.py --smoke   the same from the *_smoke results -> reports/dashboard_smoke/
+
+The values shown are also embedded in the page as JSON (id "dashboard-data"); tests/test_dashboard.py
+recomputes them from the stored results, so a dashboard that no longer matches the results fails the tests.
+Nothing is chosen or recomputed here: every number is copied from a stage's results.
+"""
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import yaml
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+
+from wsc.core import read_json  # noqa: E402
+
+STAGES = ("fundamentals", "classify", "detect", "segment", "lstm", "qc", "vae", "benchmarks", "robustness")
+CLASSIFY_NAMES = {"googlenet_imagenet": "GoogLeNet, ImageNet, fine-tuned", "resnet18_imagenet": "ResNet-18, ImageNet, fine-tuned",
+                  "wastecnn": "WasteCNN, from scratch", "resnet18_scratch": "ResNet-18, from scratch"}
+DETECT_NAMES = {"wasteyolo_r18": "WasteYOLO-R18", "retinanet_r18": "RetinaNet-R18", "wasteyolo_r18_e60": "WasteYOLO-R18, 60 epochs"}
+LSTM_NAMES = {"lstm": "stacked LSTM (2 x 64)", "rnn": "tanh RNN (1 x 64)", "persistence": "persistence",
+              "moving_average": "moving average"}
+MOTION_NAMES = {"off": "off", "per_track": "per track", "belt": "belt shift"}
+
+
+def log(message):
+    print(f"[dashboard] {message}", flush=True)
+
+
+# --------------------------------------------------------------------------- #
+# collect: every number the page shows, copied from the stored results
+# --------------------------------------------------------------------------- #
+def collect(smoke=False):
+    sfx = "_smoke" if smoke else ""
+    R = {s: read_json(REPO / "reports" / f"{s}{sfx}" / "results.json") for s in STAGES}
+    acc_cfg = yaml.safe_load((REPO / "configs" / "acceptance.yaml").read_text(encoding="utf-8"))
+    c, d, s, q, b, r = R["classify"], R["detect"], R["segment"], R["qc"], R["benchmarks"], R["robustness"]
+    names = d["class_names"]
+
+    sel_cls = next(x for x in c["benchmark"] if x["group"] == c["selected_overall"])
+    det_test = d["evaluation"][d["selected"]]["test"]
+    used = "per_class" if q["thresholds"]["adopted"] else "single"
+    purity = q["thresholds"]["purity"]
+    gpu = [x for x in b["speed"] if x["device"] == "cuda"]
+    measured = {"detection": det_test["map50"], "classification": sel_cls["test"]["per_crop"]["macro_f1"],
+                "purity": purity["test"][used]["mae_points"],
+                "speed": max((x["fps"] for x in gpu), default=None),
+                "memory": max((x.get("peak_gpu_memory_mib", 0) for x in gpu), default=None)}
+    acceptance = []
+    for t in acc_cfg["targets"]:
+        v = measured[t["id"]]
+        if "at_least" in t:
+            target, met, word = t["at_least"], (v is not None and v >= t["at_least"]), "at least"
+        else:
+            target, met, word = t["at_most"], (v is not None and v <= t["at_most"]), "at most"
+        shown = f"{target:.2f}" if target < 1 else f"{target:g}"
+        acceptance.append({"id": t["id"], "need": t["need"], "measure": t["measure"], "target": target,
+                           "target_text": f"{word} {shown}", "value": v, "digits": t["digits"], "met": bool(met),
+                           "source": t["source"]})
+
+    ptest = purity["test"][used]
+    tq = q["tracker"]["test"]["chosen"]
+    seg_t = s["evaluation"]["test"]
+    context = [
+        {"label": "Contamination alerts (test, 28 windows)", "value": f"{ptest['alerts_found']} of {ptest['true_alerts']}",
+         "note": f"due alerts raised; {ptest['false_alerts']} false", "source": "Q-02"},
+        {"label": "Objects counted once (test)", "value": f"{tq['counted']} of {tq['annotated']}",
+         "note": f"{tq['broken_tracks']} counted twice, {tq['objects_missed']} missed", "source": "Q-02"},
+        {"label": "Segmentation mIoU (ZeroWaste-f)", "value": f"{seg_t['semantic']['miou_classes']:.3f}",
+         "note": "no target set before the run", "source": "S-01"},
+    ]
+
+    classify = [{"name": CLASSIFY_NAMES.get(x["group"], x["group"]), "run": x["run"],
+                 "value": x["test"]["per_crop"]["macro_f1"], "lo": x["test"]["per_crop"]["ci95"]["macro_f1"][0],
+                 "hi": x["test"]["per_crop"]["ci95"]["macro_f1"][1], "selected": x["group"] == c["selected_overall"]}
+                for x in c["benchmark"]]
+    bt = c["baseline"]["test"]["per_crop"]
+    classify.append({"name": "baseline MLP (NumPy)", "run": "mlp_baseline", "value": bt["macro_f1"],
+                     "lo": bt["ci95"]["macro_f1"][0], "hi": bt["ci95"]["macro_f1"][1], "selected": False})
+    classify.sort(key=lambda x: -x["value"])
+
+    detect_runs = [{"name": DETECT_NAMES.get(k, k), "val50": d["evaluation"][k]["val"]["map50"],
+                    "test50": d["evaluation"][k]["test"]["map50"], "test75": d["evaluation"][k]["test"]["map75"],
+                    "test5095": d["evaluation"][k]["test"]["map50_95"], "minutes": d["runs"][k]["train_minutes"],
+                    "selected": k == d["selected"]} for k in d["evaluation"]]
+    objects = d["data"]["test"].get("objects_per_class", [None] * len(names))
+    detect_cls = sorted([{"name": n, "value": det_test["ap50_per_class"][i], "objects": objects[i]}
+                         for i, n in enumerate(names)], key=lambda x: -x["value"])
+
+    seg_names = s["class_names"]
+    seg_iou = seg_t["semantic"]["iou"]
+    segment = {"per_class": sorted([{"name": n, "value": seg_iou[i + 1]} for i, n in enumerate(seg_names)],
+                                   key=lambda x: -x["value"]),
+               "mask_map50": seg_t["mask"]["map50"], "mask_map50_95": seg_t["mask"]["map50_95"],
+               "miou": seg_t["semantic"]["miou_classes"], "dice": seg_t["semantic"]["mdice_classes"],
+               "area_mae": s["area_purity"]["mae_points"], "area_median": s["area_purity"]["median_points"]}
+
+    lt = R["lstm"]["test"]
+    lstm = sorted([{"name": LSTM_NAMES.get(k, k), "value": v["purity_mae_points"], "composition": v["composition_mae_points"],
+                    "alert_f1": v["alert_f1"], "selected": k == "lstm"} for k, v in lt.items()], key=lambda x: x["value"])
+    forecast = [{"features": x["features"], "model": x["model"], "purity": x["purity_mae_points"], "alert_f1": x["alert_f1"]}
+                for x in b["forecast"]]
+
+    rs = R["vae"]["rare_study"]
+    vae = {"agreement": R["vae"].get("conditional_check", {}).get("mean_agreement"),   # older results lack the parts
+           "runs": [{"variant": x["variant"], "seed": x["seed"], "value": x["test"]["per_crop"]["macro_f1"]} for x in rs["runs"]],
+           "control": [{"seed": x["seed"], "diff": x["macro_f1"]["difference"], "lo": x["macro_f1"]["ci"][0],
+                        "hi": x["macro_f1"]["ci"][1]} for x in rs.get("paired_control", [])]}
+
+    fam = q["tracker"]["families"]
+    qc = {"thresholds": [{"label": lab, "used": key == used, "val": purity["val"][key], "test": purity["test"][key]}
+                         for lab, key in (("single 0.7", "single"), ("per class", "per_class"))],
+          "families": [{"motion": MOTION_NAMES.get(k, k), "val": f["val"]["uncancelled"],
+                        "chosen": f["setting"] == q["tracker"]["chosen"], **{m: q["tracker"]["test"][f"best_{k}"][m] for m in
+                        ("counted", "annotated", "broken_tracks", "tracks_on_nothing", "objects_missed")}}
+                       for k, f in fam.items()],
+          "per_class": [{"name": n, "annotated": b["counting"]["true_per_class"][i], "counted": b["counting"]["counted_per_class"][i]}
+                        for i, n in enumerate(b["class_names"])]}
+
+    speed = [{"device": x["device"], "precision": x["precision"], "fps": x["fps"], "p50": x["ms_p50"], "p99": x["ms_p99"],
+              "memory": x.get("peak_gpu_memory_mib")} for x in b["speed"]]
+
+    cls_by_title = {x["title"]: x["macro_f1"] for x in r["classifier"]["conditions"]}
+    robust = {"conditions": [{"name": x["title"], "value": x["map50"], "classifier": cls_by_title.get(x["title"])}
+                             for x in r["detector"]["conditions"]],
+              "cross": [{"name": r["cross_dataset"][k]["dataset"], "value": r["cross_dataset"][k]["map50"]}
+                        for k in ("sortwaste", "zerowaste_f")]}
+
+    f = R["fundamentals"]
+    fundamentals = {"gradcheck_max": max(x["max_relative_error"] for x in f["gradcheck"]["cases"]),
+                    "gradcheck_cases": len(f["gradcheck"]["cases"]), "baseline": bt["macro_f1"]}
+
+    return {"smoke": smoke, "sources": {k: R[k].get("generated") for k in STAGES}, "acceptance": acceptance,
+            "context": context, "classify": classify, "detect_runs": detect_runs, "detect_classes": detect_cls,
+            "segment": segment, "lstm": lstm, "forecast": forecast, "vae": vae, "qc": qc, "speed": speed,
+            "robust": robust, "fundamentals": fundamentals}
+
+
+# --------------------------------------------------------------------------- #
+# render
+# --------------------------------------------------------------------------- #
+E = html.escape
+
+
+def num(v, digits):
+    return "n/a" if v is None else f"{v:,.{digits}f}"
+
+
+def hbar(rows, vmax, digits=3, ticks=(0, 0.25, 0.5, 0.75, 1.0), label_w=210, unit=""):
+    """Horizontal bars, one per row: thin bars (16 px), rounded data end, square at the baseline, value at the tip.
+    rows: name, value, optional selected (emphasis: the selected bar in the accent, the rest grey when any is
+    selected), optional lo / hi (an interval drawn as a thin line), optional note (appended to the name)."""
+    row_h, bar_h, plot_w, pad_r = 30, 16, 420, 70
+    width, height = label_w + plot_w + pad_r, len(rows) * row_h + 26
+    emphasis = any(x.get("selected") for x in rows)
+    x0 = label_w
+    sx = lambda v: x0 + plot_w * max(0.0, min(v, vmax)) / vmax  # noqa: E731
+    out = [f'<svg class="chart" viewBox="0 0 {width} {height}" role="img" preserveAspectRatio="xMinYMin meet">']
+    for t in ticks:
+        x = sx(t)
+        out.append(f'<line class="grid" x1="{x:.1f}" y1="0" x2="{x:.1f}" y2="{height - 22}"/>')
+        out.append(f'<text class="tick" x="{x:.1f}" y="{height - 6}" text-anchor="middle">{t:g}{unit}</text>')
+    out.append(f'<line class="base" x1="{x0}" y1="0" x2="{x0}" y2="{height - 22}"/>')
+    for i, row in enumerate(rows):
+        y = i * row_h + (row_h - bar_h) / 2
+        v = row["value"]
+        x1 = sx(v if v is not None else 0)
+        w = max(0.0, x1 - x0)
+        r = min(4.0, w / 2, bar_h / 2)
+        cls = "bar" if (not emphasis or row.get("selected")) else "bar muted"
+        name = row["name"] + (f" ({row['note']})" if row.get("note") else "")
+        tip = f"{name}: {num(v, digits)}{unit}" + (f" (95% interval {num(row['lo'], digits)} to {num(row['hi'], digits)})"
+                                                    if row.get("lo") is not None else "")
+        out.append(f'<g><title>{E(tip)}</title>')
+        out.append(f'<text class="label" x="{x0 - 8}" y="{y + bar_h / 2 + 4:.1f}" text-anchor="end">{E(name)}</text>')
+        if w > 0:
+            out.append(f'<path class="{cls}" d="M{x0},{y:.1f} H{x1 - r:.1f} A{r:.1f},{r:.1f} 0 0 1 {x1:.1f},{y + r:.1f} '
+                       f'V{y + bar_h - r:.1f} A{r:.1f},{r:.1f} 0 0 1 {x1 - r:.1f},{y + bar_h:.1f} H{x0} Z"/>')
+        end = x1
+        if row.get("lo") is not None:
+            lo, hi, yc = sx(row["lo"]), sx(row["hi"]), y + bar_h / 2
+            out.append(f'<line class="ci" x1="{lo:.1f}" y1="{yc:.1f}" x2="{hi:.1f}" y2="{yc:.1f}"/>')
+            out.append(f'<line class="ci" x1="{lo:.1f}" y1="{yc - 4:.1f}" x2="{lo:.1f}" y2="{yc + 4:.1f}"/>')
+            out.append(f'<line class="ci" x1="{hi:.1f}" y1="{yc - 4:.1f}" x2="{hi:.1f}" y2="{yc + 4:.1f}"/>')
+            end = max(end, hi)
+        out.append(f'<text class="value" x="{end + 6:.1f}" y="{y + bar_h / 2 + 4:.1f}">{num(v, digits)}{unit}</text></g>')
+    out.append("</svg>")
+    return "".join(out)
+
+
+def table(header, rows, numeric_from=1):
+    h = "".join(f'<th{" class=num" if i >= numeric_from else ""}>{E(c)}</th>' for i, c in enumerate(header))
+    body = "".join("<tr>" + "".join(f'<td{" class=num" if i >= numeric_from else ""}>{c}</td>' for i, c in enumerate(r)) + "</tr>"
+                   for r in rows)
+    return f"<table><thead><tr>{h}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def table_view(header, rows, numeric_from=1):
+    return f"<details><summary>Table view</summary>{table(header, rows, numeric_from)}</details>"
+
+
+def meter(value, whole):
+    share = 0.0 if not whole else min(1.0, value / whole)
+    return (f'<span class="meter" role="img" aria-label="{value} of {whole}"><span class="fill" '
+            f'style="width:{100 * share:.1f}%"></span></span>')
+
+
+def status(met):
+    icon = ('<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" class="good"/>'
+            '<path d="M4.5 8.3 7 10.6 11.6 5.6" class="tick-mark"/></svg>' if met else
+            '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" class="critical"/>'
+            '<path d="M5.2 5.2 10.8 10.8 M10.8 5.2 5.2 10.8" class="tick-mark"/></svg>')
+    return f'<span class="status">{icon}{"Met" if met else "Not met"}</span>'
+
+
+CSS = """
+:root { color-scheme: light; --surface:#fcfcfb; --page:#f9f9f7; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --base:#c3c2b7; --accent:#2a78d6; --track:#cde2fb; --deemph:#c3c2b7; --good:#0ca30c;
+  --critical:#d03b3b; --ring:rgba(11,11,11,0.10); }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --surface:#1a1a19; --page:#0d0d0d; --ink:#f0efec;
+  --ink2:#c3c2b7; --muted:#898781; --grid:#2c2c2a; --base:#383835; --accent:#3987e5; --track:#184f95; --deemph:#52514e;
+  --ring:rgba(255,255,255,0.10); } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:1120px; margin:0 auto; padding:24px 16px 48px; }
+h1 { font-size:26px; margin:0 0 4px; } h2 { font-size:19px; margin:36px 0 8px; } h3 { font-size:15px; margin:18px 0 6px; }
+p, .note { color:var(--ink2); margin:4px 0 10px; } .small { font-size:13px; color:var(--ink2); }
+a { color:var(--accent); }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:16px 0; }
+.tile { background:var(--surface); border:1px solid var(--ring); border-radius:10px; padding:12px 14px; }
+.tile .label { font-size:13px; color:var(--ink2); }
+.tile .value { font-size:28px; font-weight:600; line-height:1.2; margin:4px 0; }
+.tile .sub { font-size:13px; color:var(--ink2); }
+.card { background:var(--surface); border:1px solid var(--ring); border-radius:10px; padding:14px 16px; margin:12px 0; overflow-x:auto; }
+.status { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; color:var(--ink); }
+.status svg { width:16px; height:16px; } .status .good { fill:var(--good); } .status .critical { fill:var(--critical); }
+.status .tick-mark { fill:none; stroke:#ffffff; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+table { border-collapse:collapse; width:100%; font-size:14px; margin:6px 0; }
+th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--grid); vertical-align:top; }
+th { color:var(--ink2); font-weight:600; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+tr.sel td { font-weight:600; }
+details summary { cursor:pointer; color:var(--ink2); font-size:13px; margin-top:6px; }
+svg.chart { width:100%; max-width:700px; height:auto; display:block; }
+svg.chart .grid { stroke:var(--grid); stroke-width:1; } svg.chart .base { stroke:var(--base); stroke-width:1; }
+svg.chart .bar { fill:var(--accent); } svg.chart .bar.muted { fill:var(--deemph); }
+svg.chart .ci { stroke:var(--ink); stroke-width:1.5; }
+svg.chart text { font:12px system-ui,-apple-system,"Segoe UI",sans-serif; fill:var(--ink2); }
+svg.chart text.label { fill:var(--ink); } svg.chart text.tick { fill:var(--muted); font-size:11px; }
+.meter { display:inline-block; width:140px; height:8px; border-radius:4px; background:var(--track); vertical-align:middle; overflow:hidden; }
+.meter .fill { display:block; height:100%; background:var(--accent); border-radius:4px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
+ul.links { columns:2; padding-left:18px; } @media (max-width:640px) { ul.links { columns:1; } }
+"""
+
+
+def render(D, out_path, commit):
+    rel = lambda p: os.path.relpath(REPO / p, out_path.parent).replace("\\", "/")  # noqa: E731
+    sfx = "_smoke" if D["smoke"] else ""
+    A = D["acceptance"]
+    L = []
+    add = L.append
+    add('<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>Metric dashboard</title><style>{CSS}</style></head><body><main>')
+    add("<h1>Waste Sorting and Recycling Quality Controller: metric dashboard</h1>")
+    add(f'<p class="small">Generated by <code>tools/build_dashboard.py</code> on {E(time.strftime("%Y-%m-%d %H:%M"))}'
+        f'{", commit " + E(commit) if commit else ""}, from the stored results of every stage'
+        f'{" (<strong>SMOKE RUN: the numbers mean nothing</strong>)" if D["smoke"] else ""}. Test splits; every model and '
+        'setting was chosen on validation data before the test split was scored. Full account: '
+        f'<a href="{rel("docs/REPORT.md")}">docs/REPORT.md</a>.</p>')
+
+    add("<h2>Acceptance targets</h2>")
+    add('<p>Set before any training (<code>configs/acceptance.yaml</code>, <code>docs/DESIGN.md</code> section 8).</p><div class="tiles">')
+    for a in A:
+        add(f'<div class="tile"><div class="label">{E(a["measure"])}</div><div class="value">{num(a["value"], a["digits"])}</div>'
+            f'<div class="sub">target {E(a["target_text"])}</div>{status(a["met"])}</div>')
+    add('</div><div class="tiles">')
+    for x in D["context"]:
+        add(f'<div class="tile"><div class="label">{E(x["label"])}</div><div class="value">{E(x["value"])}</div>'
+            f'<div class="sub">{E(x["note"])} ({E(x["source"])})</div></div>')
+    add("</div>")
+    add('<div class="card">' + table(["Need", "Measure", "Target", "Measured", "Status", "Evidence"],
+        [[E(a["need"]), E(a["measure"]), E(a["target_text"]), num(a["value"], a["digits"]), status(a["met"]), E(a["source"])]
+         for a in A], numeric_from=9) + "</div>")
+
+    add("<h2>Material classification (object crops, 8 classes)</h2>")
+    add('<p>Test macro-F1 per crop with 95% intervals from resampling whole objects; the selected model in colour.</p><div class="card">')
+    add(hbar(D["classify"], 1.0, 3))
+    add(table_view(["Model", "Run", "Test macro-F1", "95% interval"],
+                   [[E(x["name"]), f"<code>{E(x['run'])}</code>", num(x["value"], 3), f"{num(x['lo'], 3)} to {num(x['hi'], 3)}"]
+                    for x in D["classify"]], numeric_from=2))
+    add("</div>")
+
+    add("<h2>Object detection (SortWaste)</h2><div class=\"card\">")
+    add(table(["Run", "Validation mAP@0.5", "Test mAP@0.5", "Test mAP@0.75", "Test mAP@0.5:0.95", "Train minutes"],
+              [[E(x["name"]) + (" (selected)" if x["selected"] else ""), num(x["val50"], 3), num(x["test50"], 3), num(x["test75"], 3),
+                num(x["test5095"], 3), num(x["minutes"], 0)] for x in D["detect_runs"]]))
+    add("<h3>Test AP@0.5 per class, selected detector (test objects in brackets)</h3>")
+    add(hbar([{"name": x["name"], "value": x["value"], "note": f"{x['objects']}" if x["objects"] is not None else None}
+              for x in D["detect_classes"]], 1.0, 3))
+    add(table_view(["Class", "Test objects", "AP@0.5"], [[E(x["name"]), str(x["objects"]), num(x["value"], 3)]
+                                                         for x in D["detect_classes"]]))
+    add("</div>")
+
+    sg = D["segment"]
+    add("<h2>Segmentation (ZeroWaste-f, 4 classes)</h2><div class=\"card\">")
+    add(f'<p>mask mAP@0.5 <strong>{num(sg["mask_map50"], 3)}</strong>, mask mAP@0.5:0.95 {num(sg["mask_map50_95"], 3)}, '
+        f'mIoU <strong>{num(sg["miou"], 3)}</strong>, mean Dice {num(sg["dice"], 3)}; area-purity error per frame '
+        f'{num(sg["area_mae"], 1)} points (median {num(sg["area_median"], 1)}).</p><h3>Test IoU per class</h3>')
+    add(hbar(sg["per_class"], 1.0, 3))
+    add(table_view(["Class", "IoU"], [[E(x["name"]), num(x["value"], 3)] for x in sg["per_class"]]))
+    add("</div>")
+
+    add("<h2>Stream monitor: purity of the next 2 s</h2>")
+    add('<p>Purity error in percentage points on the test scenes (lower is better); features from the annotations. '
+        'The application uses the stacked LSTM, shown in colour.</p><div class="card">')
+    add(hbar(D["lstm"], max(10.0, max(x["value"] for x in D["lstm"]) * 1.1), 2, ticks=(0, 2.5, 5, 7.5, 10), unit=""))
+    add(table_view(["Model", "Purity error", "Composition error", "Alert F1"],
+                   [[E(x["name"]), num(x["value"], 2), num(x["composition"], 2), num(x["alert_f1"], 2)] for x in D["lstm"]]))
+    add("<h3>On the detector's output (the deployed situation)</h3>")
+    add(table(["Input", "Forecaster", "Purity error", "Alert F1"],
+              [[E(x["features"]), E(x["model"]), num(x["purity"], 2), num(x["alert_f1"], 2)] for x in D["forecast"]], numeric_from=2))
+    add("</div>")
+
+    v = D["vae"]
+    add("<h2>Conditional VAE and the rare-class study</h2><div class=\"card\">")
+    agree = "n/a" if v["agreement"] is None else f'{100 * v["agreement"]:.1f}%'
+    add(f'<p>Samples labelled as the class they were drawn for: {agree} (chance 12.5%). WasteCNN test '
+        'macro-F1 with and without the samples, and with the reweighting control:</p>')
+    add(table(["Training crops", "Seed", "Test macro-F1"], [[E(x["variant"]), str(x["seed"]), num(x["value"], 3)] for x in v["runs"]],
+              numeric_from=1))
+    add(table(["Samples minus control, seed", "Difference", "95% interval"],
+              [[str(x["seed"]), f"{x['diff']:+.3f}", f"{x['lo']:+.3f} to {x['hi']:+.3f}"] for x in v["control"]]))
+    add("</div>")
+
+    qc = D["qc"]
+    add("<h2>Quality control: purity, alerts and counting (test scenes)</h2><div class=\"card\">")
+    add("<h3>Score thresholds (the application uses the one marked)</h3>")
+    add(table(["Thresholds", "Validation: due alerts found / false", "Test purity error (bias)", "Test: due alerts found / false"],
+              [[E(x["label"]) + (" (used)" if x["used"] else ""), f'{x["val"]["alerts_found"]} of {x["val"]["true_alerts"]} / '
+                f'{x["val"]["false_alerts"]}', f'{num(x["test"]["mae_points"], 2)} ({x["test"]["bias_points"]:+.1f})',
+                f'{x["test"]["alerts_found"]} of {x["test"]["true_alerts"]} / {x["test"]["false_alerts"]}'] for x in qc["thresholds"]]))
+    add("<h3>Tracker: best setting of each motion option</h3>")
+    add(table(["Motion", "Validation errors that cannot cancel", "Test: counted / annotated", "Broken tracks", "Tracks on nothing",
+               "Objects missed"],
+              [[E(x["motion"]) + (" (chosen)" if x["chosen"] else ""), str(x["val"]), f'{x["counted"]} / {x["annotated"]}',
+                str(x["broken_tracks"]), str(x["tracks_on_nothing"]), str(x["objects_missed"])] for x in qc["families"]]))
+    add("<h3>Objects counted per class by the application</h3>")
+    add(table(["Class", "", "Counted / annotated", "Share"],
+              [[E(x["name"]), meter(x["counted"], x["annotated"]), f'{x["counted"]} / {x["annotated"]}',
+                f'{100 * x["counted"] / x["annotated"]:.0f}%' if x["annotated"] else "n/a"] for x in qc["per_class"]], numeric_from=2))
+    add("</div>")
+
+    add("<h2>Speed and memory of the whole chain</h2><div class=\"card\">")
+    add(table(["Device", "Precision", "Frames per second", "Median ms", "99th percentile ms", "Peak GPU MiB"],
+              [[E(x["device"]), E(x["precision"]), num(x["fps"], 1), num(x["p50"], 1), num(x["p99"], 1),
+                "" if x["memory"] is None else str(x["memory"])] for x in D["speed"]], numeric_from=2))
+    add('<p class="note">The footage has 5 frames per second. JPEG read, detector, tracker, monitor, forecast and drawing, '
+        'one frame at a time.</p></div>')
+
+    rb = D["robust"]
+    add("<h2>Robustness</h2><div class=\"card\"><h3>Detector mAP@0.5 under image corruptions (test frames)</h3>")
+    add(hbar(rb["conditions"], 0.6, 3, ticks=(0, 0.2, 0.4, 0.6), label_w=170))
+    add(table_view(["Condition", "Detector mAP@0.5", "Classifier macro-F1"],
+                   [[E(x["name"]), num(x["value"], 3), num(x["classifier"], 3)] for x in rb["conditions"]]))
+    add("<h3>Another plant (coarse classes plastic, cardboard, metal)</h3>")
+    add(table(["Test frames", "Coarse mAP@0.5"], [[E(x["name"]), num(x["value"], 3)] for x in rb["cross"]]))
+    add("</div>")
+
+    fd = D["fundamentals"]
+    add("<h2>Fundamentals (NumPy only)</h2><div class=\"card\">")
+    add(f'<p>Backpropagation against finite differences: largest relative error {fd["gradcheck_max"]:.1e} over '
+        f'{fd["gradcheck_cases"]} networks. Baseline MLP on 64 SVD features: test macro-F1 {num(fd["baseline"], 3)}.</p></div>')
+
+    add("<h2>Reports and figures</h2><ul class=\"links\">")
+    for name, folder, report in (("Fundamentals", "fundamentals", "FUNDAMENTALS_REPORT.md"), ("Learning rules", "learning", "LEARNING_REPORT.md"),
+                                 ("Classification", "classify", "CLASSIFY_REPORT.md"), ("Detection", "detect", "DETECT_REPORT.md"),
+                                 ("Segmentation", "segment", "SEGMENT_REPORT.md"), ("Stream monitor", "lstm", "LSTM_REPORT.md"),
+                                 ("Quality control", "qc", "QC_REPORT.md"), ("VAE", "vae", "VAE_REPORT.md"),
+                                 ("Whole chain", "benchmarks", "BENCHMARK_REPORT.md"), ("Robustness", "robustness", "ROBUSTNESS_REPORT.md")):
+        d = REPO / "reports" / f"{folder}{sfx}"
+        figs = sorted(p.name for p in d.glob("*.png")) if d.exists() else []
+        links = ", ".join(f'<a href="{rel(f"reports/{folder}{sfx}/{fn}")}">{E(fn[:-4])}</a>' for fn in figs)
+        add(f'<li><a href="{rel(f"reports/{folder}{sfx}/{report}")}">{name}</a>{": " + links if links else ""}</li>')
+    add("</ul>")
+    data = json.dumps(D).replace("</", "<\\/")
+    add(f'<script type="application/json" id="dashboard-data">{data}</script>')
+    add("</main></body></html>")
+    out_path.write_text("".join(L), encoding="utf-8")
+
+
+def git_commit():
+    try:
+        r = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--smoke", action="store_true")
+    args = ap.parse_args()
+    sfx = "_smoke" if args.smoke else ""
+    missing = [s for s in STAGES if not (REPO / "reports" / f"{s}{sfx}" / "results.json").exists()]
+    if missing:
+        log(f"ERROR: no results yet for {', '.join(missing)}: run those stages first ('train.bat help')")
+        return 1
+    D = collect(args.smoke)
+    out = REPO / "reports" / ("dashboard_smoke/dashboard.html" if args.smoke else "dashboard.html")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    render(D, out, git_commit())
+    met = sum(a["met"] for a in D["acceptance"])
+    log(f"{met} of {len(D['acceptance'])} acceptance targets met -> {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

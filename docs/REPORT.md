@@ -52,7 +52,7 @@ operator when to take a manual sample, after retraining on that plant's own foot
 checked against human-labelled contamination events.
 
 **How the evidence was produced.** Every model and setting was chosen on validation data, under a
-decision rule written down before its run; the test split was scored once, afterwards. 255 tests,
+decision rule written down before its run; the test split was scored once, afterwards. 263 tests,
 run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
 the stored numbers. Results that did not hold, and first claims that had to be corrected, are
 reported with the rest.
@@ -989,9 +989,11 @@ the purity error, but not on the alerts.
 Every stage writes its figures next to its report: the classifier's confusion matrix and per-class
 F1 (`reports/classify/`), the detectors' per-class AP and precision-recall curves
 (`reports/detect/`), the semantic confusion matrix and per-class IoU (`reports/segment/`), the
-detector's class confusion on test (`reports/robustness/`, chapter 9). A metric dashboard that
-collects the headline numbers of every stage in one page (`reports/dashboard.html`) is the last
-piece of week 8.
+detector's class confusion on test (`reports/robustness/`, chapter 9). The metric dashboard,
+`reports/dashboard.html`, collects the headline numbers of every stage in one page: the acceptance
+targets with their status, a chart and a table per stage, and links to every report and figure. The
+stage `dashboard` builds it from the stored results only, and a test fails if it no longer matches
+them.
 
 ---
 
@@ -1289,9 +1291,9 @@ is still the project's own code, trained and evaluated here.
 | Part | Contents | Size |
 |---|---|---|
 | `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app` (PyTorch) | 52 modules, 5,348 lines |
-| `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation and the GPU probe | 27 scripts, 10,450 lines |
-| `configs/` | one YAML file per stage; every setting and every decision rule lives here | 12 files |
-| `tests/` | `unittest` modules, run by `test.bat` | 27 files, 255 tests |
+| `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe and the dashboard | 28 scripts, 10,884 lines |
+| `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 13 files |
+| `tests/` | `unittest` modules, run by `test.bat` | 28 files, 263 tests |
 | `docs/` | design, dataset card, experiment log, roadmap, this report | |
 | `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
 
@@ -1312,6 +1314,7 @@ flowchart LR
   QC --> REP
   EV --> REP
   REP --> TST["test.bat: artifact tests<br/>re-derive every choice"]
+  REP --> DASH["dashboard: one page,<br/>reports/dashboard.html"]
   MOD --> APP["run.bat: wsc.app"]
   APP --> OUT[("outputs/")]
 ```
@@ -1321,8 +1324,8 @@ flowchart LR
 | File | What it does |
 |---|---|
 | `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
-| `train.bat` | runs the 12 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
-| `test.bat` | runs the 255 tests (about a minute) |
+| `train.bat` | runs the 13 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
+| `test.bat` | runs the 263 tests (about a minute) |
 | `run.bat` | starts the application (chapter 7) |
 
 Every training stage resumes inside itself: an interrupted run continues from its last finished
@@ -1352,7 +1355,7 @@ segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
 
 ### 13.4 Testing
 
-The 255 tests are of two kinds:
+The 263 tests are of two kinds:
 - **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
   optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
   assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against

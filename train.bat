@@ -27,7 +27,7 @@ if %ERRORLEVEL% neq 0 exit /b 1
 if not exist "reports\.stages" mkdir "reports\.stages"
 
 rem Pipeline stages, in execution order. "train.bat" runs these.
-set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness"
+set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness dashboard"
 rem Stages that run only when named, e.g. "train.bat probe".
 set "OPTIONAL_STAGES=smoke probe"
 
@@ -183,6 +183,11 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_robustness.py"
 exit /b %ERRORLEVEL%
 
+:stage_dashboard
+rem one page with the headline numbers of every stage, from their stored results -^> reports\dashboard.html
+%WSC_PYTHON% "tools\build_dashboard.py"
+exit /b %ERRORLEVEL%
+
 :stage_smoke
 rem Every stage on a small subset, into *_smoke folders: checks that the code runs, not the results.
 %WSC_PYTHON% "tools\prepare_data.py" --limit 40
@@ -224,6 +229,8 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\run_robustness.py" --smoke
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_robustness.py" --smoke
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\build_dashboard.py" --smoke
 exit /b %ERRORLEVEL%
 
 :stage_probe
@@ -251,6 +258,7 @@ echo                    LSTM on detector features), ~3 min -^> reports\qc\, mode
 echo     vae            GPU: conditional VAE and the rare-class study, ~30 min -^> reports\vae\
 echo     evaluate       the whole chain on the test scenes: speed, counting, ~15 min -^> reports\benchmarks\
 echo     robustness     GPU: corruptions, another plant, error analysis, ~10 min -^> reports\robustness\
+echo     dashboard      one page with the headline numbers of every stage, seconds -^> reports\dashboard.html
 echo     (all training stages are resumable: an interrupted run continues from its last epoch)
 echo.
 echo   Optional stages that exist (run only when named):

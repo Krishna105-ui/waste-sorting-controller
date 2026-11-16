@@ -48,10 +48,11 @@ train.bat qc            :: quality-control settings chosen on validation: thresh
 train.bat vae           :: GPU: conditional VAE, rare-class study      -> reports\vae\                        (about 30 minutes)
 train.bat evaluate      :: the whole chain on the test scenes: speed, counting -> reports\benchmarks\         (about 1 minute)
 train.bat robustness    :: GPU: corruptions, another plant, error analysis -> reports\robustness\            (about 5 minutes)
+train.bat dashboard     :: one page with the headline numbers of every stage -> reports\dashboard.html (seconds)
 train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
-test.bat                :: all unit tests (255; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (263; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished
@@ -76,6 +77,7 @@ options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
 | File | Content |
 |---|---|
+| [`reports/dashboard.html`](reports/dashboard.html) | **Metric dashboard**: the acceptance targets with their status and the headline numbers of every stage, in one page (open it in a browser) |
 | [`docs/REPORT.md`](docs/REPORT.md) | **The technical report**: summary, acceptance tests with measured values, every model and experiment, evaluation, robustness, responsible use, go / no-go recommendation |
 | [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) | Model card of the deployed detector and forecaster, with the other trained models |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing, running, reading the window and the output files, training again, troubleshooting |
