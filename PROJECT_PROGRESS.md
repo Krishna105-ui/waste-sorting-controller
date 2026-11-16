@@ -347,13 +347,13 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
 | 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
 | 16 | Dataset documentation | **completed and tested** |
-| 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; each model documented in its report; model card in week 8 |
+| 17 | Model documentation | **completed** (2026-11-16): `docs/MODEL_CARD.md` (the deployed detector and forecaster with their settings; the other trained models in its section 10); designs in `docs/DESIGN.md` section 3; each model in its report and in `docs/REPORT.md` |
 | 18 | Technical report | **completed** as a complete draft (2026-11-16), awaiting the student's review: `docs/REPORT.md`, a summary and 13 chapters mapped to the compendium's rubric, every number traced to a stage report or experiment-log entry |
 | 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
 | 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
-| 21 | Demonstration instructions | partially implemented: `README.md` section "The application"; demo plan in week 8 |
+| 21 | Demonstration instructions | partially implemented: `docs/USER_GUIDE.md` (running every mode, reading the window and the outputs; tried with the trained models); the demo plan for the student's video follows |
 | 22 | Individual contribution record | pending |
-| 23 | Reproducibility instructions | partially implemented (`README.md`, seeds, `setup.bat`, `train.bat`, `test.bat`) |
+| 23 | Reproducibility instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` sections 2, 3 and 6, `docs/REPORT.md` 13.3; seeds, pinned `requirements.txt`, `setup.bat`, `train.bat`, `test.bat` |
 | 24 | Final presentation content | pending |
 
 ## Next steps
@@ -363,11 +363,17 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 | Day | Work |
 |---|---|
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
-| 18 Nov | chapters 9 to 13 and the summary (done on the 16th); model card; user guide |
+| 18 Nov | chapters 9 to 13 and the summary; model card; user guide (all done on the 16th) |
 | 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content |
-| 20 Nov | contribution record (needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit |
+| 20 Nov | contribution record (needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit; the submission zip (a batch file builds it) |
 | 21 Nov | submission |
 
 The full clean rerun of every stage (about 11 GPU hours) is dropped: every stage has run in full and the
 artifact tests check the stored results against the reports; a failure late in the week could not be
 recovered. `train.bat smoke` and `test.bat` replace it on the last day.
+
+Submission (the student, 2026-11-16): the report stays Markdown in the repository (`docs/REPORT.md`);
+the project is handed in as a zip of the repository with **all trained weights** (about 0.7 GB of
+`models/`, without the smoke runs and the detection caches) and the demo video
+(`demo/sortwaste_test_scene.mp4`, 8.4 MB), so every reported score can be reproduced without
+retraining. No dataset, prepared data or application output goes into it.

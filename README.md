@@ -6,11 +6,13 @@ A system that looks at a conveyor-belt image, video or camera feed and reports w
 materials are present, where they are (boxes and masks), how many there are, how pure the selected
 recycling stream looks, and how the stream is changing over time.
 
-> **Status (2026-11-14): weeks 4 and 5 (classification, detection) finished.** GoogLeNet fine-tuned
-> from ImageNet reaches test macro-F1 0.655 on 8 classes (week-2 from-scratch baseline 0.252). The
-> WasteYOLO-R18 detector reaches test mAP@0.5 0.455 on SortWaste (RetinaNet-R18 0.438) and reads
-> stream purity within 5.0 points per 5 s window. The LSTM stream monitor is trained. Segmentation,
-> VAE and the end-to-end evaluation are written and tested; their full runs are in progress. See
+> **Status (2026-11-16): every pipeline stage has run in full; the technical report, model card and
+> user guide are written.** Material classification: GoogLeNet, test macro-F1 0.655. Detection:
+> WasteYOLO-R18, test mAP@0.5 0.455. The whole chain runs at 44.2 frames per second on a 4 GB laptop
+> GPU, reads stream purity within 5.0 points per 5 s window, raised every due contamination alert in
+> the test footage (with false ones too), and counts 713 of 839 objects with a tracker that follows
+> the belt. Start with [`docs/REPORT.md`](docs/REPORT.md) (summary) or
+> [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) (how to run it); state and next steps in
 > [`PROJECT_PROGRESS.md`](PROJECT_PROGRESS.md).
 
 ## Setup
@@ -49,7 +51,7 @@ train.bat robustness    :: GPU: corruptions, another plant, error analysis -> re
 train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
-test.bat                :: all unit tests (245; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (255; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished
@@ -66,10 +68,17 @@ run.bat image PATH      :: one image
 run.bat camera          :: the webcam, live (works technically; the models only know two industrial belts)
 ```
 
+Trained weight files (`*.pt`) are not in Git. The application needs `models\detect\wasteyolo_r18est.pt`
+and `models\lstm_det\` (about 59 MB) with the `selected.json` files; `train.bat` makes them. Details,
+options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
 ## Documents
 
 | File | Content |
 |---|---|
+| [`docs/REPORT.md`](docs/REPORT.md) | **The technical report**: summary, acceptance tests with measured values, every model and experiment, evaluation, robustness, responsible use, go / no-go recommendation |
+| [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) | Model card of the deployed detector and forecaster, with the other trained models |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing, running, reading the window and the output files, training again, troubleshooting |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Language decision, hardware assessment, measured feasibility, model designs, architecture, automation, data preparation, evaluation plan, open gaps |
 | [`docs/DATASET_CARD.md`](docs/DATASET_CARD.md) | What the two datasets are, licences, audit findings, decisions, prepared-data counts |
 | [`reports/dataset_audit/DATASET_AUDIT.md`](reports/dataset_audit/DATASET_AUDIT.md) | Full generated audit with charts and sample sheets |
@@ -79,6 +88,11 @@ run.bat camera          :: the webcam, live (works technically; the models only 
 | [`reports/classify/CLASSIFY_REPORT.md`](reports/classify/CLASSIFY_REPORT.md) | Generated report of week 4: ImageNet weight check, benchmark of four CNNs against the baseline, per-class results, 11 one-factor experiments, feature maps, 3D convolution; 10 figures |
 | [`reports/detect/DETECT_REPORT.md`](reports/detect/DETECT_REPORT.md) | Generated report of week 5: two detectors trained on SortWaste, benchmark, per-class AP, speed, count purity and contamination alerts on the test scenes; 4 figures and sample frames |
 | [`reports/lstm/LSTM_REPORT.md`](reports/lstm/LSTM_REPORT.md) | Generated report of the stream monitor: LSTM against tanh RNN, persistence and moving average; 3 figures |
+| [`reports/segment/SEGMENT_REPORT.md`](reports/segment/SEGMENT_REPORT.md) | Generated report of the multi-task segmentation network on ZeroWaste-f |
+| [`reports/vae/VAE_REPORT.md`](reports/vae/VAE_REPORT.md) | Generated report of the conditional VAE and the rare-class study with its control |
+| [`reports/qc/QC_REPORT.md`](reports/qc/QC_REPORT.md) | Generated report of the quality-control settings: thresholds, tracker diagnosis, belt tracker, forecaster on detector features |
+| [`reports/benchmarks/BENCHMARK_REPORT.md`](reports/benchmarks/BENCHMARK_REPORT.md) | Generated report of the whole chain: speed, memory, counting, forecaster |
+| [`reports/robustness/ROBUSTNESS_REPORT.md`](reports/robustness/ROBUSTNESS_REPORT.md) | Generated report of the corruption tests, the cross-plant test and the error analysis |
 | [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md) | Every experiment in the order it was run, with what was decided from it |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Eight-week plan with weekly exit checks |
 | [`REQUIREMENTS_TRACEABILITY.md`](REQUIREMENTS_TRACEABILITY.md) | Every university requirement mapped to code, test, evidence and status |
