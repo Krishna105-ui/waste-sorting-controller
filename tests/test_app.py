@@ -14,10 +14,38 @@ import torch
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from wsc.app.__main__ import run_stream  # noqa: E402
-from wsc.app.pipeline import Pipeline  # noqa: E402
+from wsc.app.pipeline import PALETTE, Pipeline, bgr, draw_label, text_colour  # noqa: E402
 
 DETECT = next((d for d in (REPO / "models" / "detect", REPO / "models" / "detect_smoke") if (d / "selected.json").exists()), None)
 FRAMES = REPO / "data" / "processed" / "sortwaste" / "images" / "test"
+
+
+class LabelTest(unittest.TestCase):
+    """Labels sit on a filled box of the class colour (readable on the dark belt) and stay inside the image."""
+
+    def test_label_above_the_box_on_its_colour(self):
+        img = np.full((540, 960, 3), 30, np.uint8)                 # dark, like the belt
+        colour = bgr(PALETTE[0])
+        x1, y1, x2, y2 = draw_label(img, "pet #12 0.91", 100, 200, colour)
+        self.assertEqual((x1, y2), (100, 200))                     # ends where the object's box begins
+        patch = img[y1:y2, x1:x2].reshape(-1, 3)
+        self.assertGreater(np.mean(np.all(patch == colour, axis=1)), 0.5)       # mostly the class colour
+        self.assertTrue(np.any(np.all(patch == text_colour(colour), axis=1)))   # with the text on it
+
+    def test_label_stays_inside_the_image(self):
+        img = np.zeros((540, 960, 3), np.uint8)
+        x1, y1, x2, y2 = draw_label(img, "mixed_plastic_rigid #38 0.80", 930, 3, bgr(PALETTE[6]))
+        self.assertGreaterEqual(y1, 0)                             # no room above: inside the box's top
+        self.assertEqual(y1, 3)
+        self.assertLessEqual(x2, 960)                              # shifted left from the right edge
+        self.assertGreaterEqual(x1, 0)
+
+    def test_text_contrasts_with_every_palette_colour(self):
+        for hex_colour in PALETTE:
+            b, g, r = bgr(hex_colour)
+            lum = 0.114 * b + 0.587 * g + 0.299 * r
+            t = text_colour((b, g, r))
+            self.assertGreater(abs(lum - (0.114 * t[0] + 0.587 * t[1] + 0.299 * t[2])), 100, hex_colour)
 
 
 @unittest.skipUnless(DETECT is not None and FRAMES.exists(), "no trained detector: run 'train.bat detect' (or 'train.bat smoke')")

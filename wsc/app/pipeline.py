@@ -43,6 +43,27 @@ def bgr(hex_colour):
     return int(h[4:6], 16), int(h[2:4], 16), int(h[0:2], 16)
 
 
+def text_colour(colour_bgr):
+    """Dark text on light label colours, white text on dark ones."""
+    b, g, r = colour_bgr
+    return (20, 20, 20) if 0.114 * b + 0.587 * g + 0.299 * r > 140 else (255, 255, 255)
+
+
+def draw_label(img, text, x1, y1, colour_bgr, s=1.0):
+    """A label on a filled box of the class colour, so it reads on any background: above the object's box,
+    or just inside its top when there is no room above; shifted left to stay inside the image. Returns the
+    label's rectangle (x1, y1, x2, y2)."""
+    font, scale, thick = cv2.FONT_HERSHEY_SIMPLEX, 0.45 * s, max(1, int(s))
+    (tw, th), base = cv2.getTextSize(text, font, scale, thick)
+    pad = max(2, int(2 * s))
+    w, h = tw + 2 * pad, th + base + 2 * pad
+    lx = int(min(max(0, x1), max(0, img.shape[1] - w)))
+    ly = int(y1 - h if y1 - h >= 0 else max(0, y1))
+    cv2.rectangle(img, (lx, ly), (lx + w, ly + h), colour_bgr, -1)
+    cv2.putText(img, text, (lx + pad, ly + pad + th), font, scale, text_colour(colour_bgr), thick, cv2.LINE_AA)
+    return lx, ly, lx + w, ly + h
+
+
 class Detector:
     def __init__(self, device, model_dir=None, precision="fp16", score_threshold=None):
         model_dir = Path(model_dir or REPO / "models" / "detect")
@@ -198,8 +219,7 @@ class Pipeline:
             colour = bgr(PALETTE[int(c) % len(PALETTE)])
             x1, y1, x2, y2 = map(int, b)
             cv2.rectangle(img, (x1, y1), (x2, y2), colour, max(1, int(2 * s)))
-            label = f"{self.class_names[int(c)]} #{int(t)} {sc:.2f}"
-            cv2.putText(img, label, (x1 + 2, max(12, y1 - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45 * s, colour, max(1, int(s)))
+            draw_label(img, f"{self.class_names[int(c)]} #{int(t)} {sc:.2f}", x1, y1, colour, s)
         bar_h = int(34 * s)
         cv2.rectangle(img, (0, 0), (img.shape[1], bar_h), (30, 30, 30), -1)
         p = result["purity_window"]

@@ -1,7 +1,7 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-16, 18:30. The student's two decisions on Q-01 are carried out (Q-02): the application is back on the single score threshold 0.7, and a new tracker follows the belt's motion; `qc` and `evaluate` rerun; 251 tests pass with none skipped. No decision is open.
+Last updated: 2026-11-16, 21:30. The student's two decisions on Q-01 are carried out (Q-02, commit `ad5aeb3`): the application is back on the single score threshold 0.7, and a new tracker follows the belt's motion; `qc` and `evaluate` rerun; 254 tests pass with none skipped. `run.bat` tried with the trained models (demo, window, video, image modes); labels now drawn on a filled box. No decision is open.
 
 ## Current phase
 
@@ -84,7 +84,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01, Q-02 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 251, all passing, none skipped | `tests/` (27 files) | `test.bat` (1 min) |
+| Unit tests: 254, all passing, none skipped | `tests/` (27 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02 | |
 
@@ -200,7 +200,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 251 unit tests | all passed (2026-11-16, 18:05), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 254 unit tests | all passed (2026-11-16, 21:34), none skipped: every artifact test checks the stored results of its stage |
 | ... stage `qc` (14 + 5 tests) | the detection filter, motion tracking, the belt shift (common shift against entering and leaving objects, median refinement, fallback to the last shift) and the belt tracker (objects that move more than their size, missed frames), windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
@@ -208,10 +208,13 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 | ... segmentation, sequence, VAE, quality control, application | Dice, mIoU, area purity by hand; per-image mask loss equals the batched formula; hand-written LSTM and RNN steps equal PyTorch's; KL by hand; bounded log-variance keeps the VAE loss finite; tracker and purity windows by hand; the application chain on real frames of two sizes |
 | ... stored results of weeks 4 to 8 | selection used validation only and the test split is read after it; kept epochs re-derived from the run files; the stored weights reproduce the reported scores; semantic scores from the stored confusion matrices; latency percentiles from the stored latencies; every "met / not met" sentence and every written reading against its number |
 | `train.bat`, all eleven stages; `train.bat smoke` | passed (the full stages on 2026-11-14 to 16) |
+| `run.bat` with the trained models and the Q-02 settings (2026-11-16, 21:26 to 21:28) | passed. `demo`: scene 0008-1805, 195 frames, 28.8 frames/s, 160 objects counted for 174 annotated (`evaluate` on the JPEG frames: 161; the demo reads an MP4 of them); per class within 4 of `evaluate`. `demo --show`: the Tkinter window opens, plays at 12.7 frames/s and closes by itself; same count. `image` on one test frame and `video` on the test-frame folder (60 frames, 25.0 frames/s) write their outputs. Seen in the annotated video: track ids hold from frame to frame as the belt moves; alert banner and purity bar drawn. Found: the class-coloured labels had no background, so the blue `pet` labels were hard to read on the dark belt (fixed: each label sits on a filled box of its class colour, dark or white text by contrast, kept inside the frame; 3 unit tests; demo rerun 21:32, same count); in this scene the alert is on in 90 of 195 frames against 25 by the annotations (20 shared), the single threshold's false alerts |
 | Figures inspected by eye | all 10 of the classification report; VAE samples and reconstructions; a robustness failure frame. Report sentences not supported by the data were rewritten (problems 13, 16 and 22) |
 
 Not tested: `setup.bat install` (it would run pip against the network; everything is installed
-here); `run.bat` with the trained models (its chain ran with them inside `evaluate`).
+here); `run.bat camera` (needs a webcam pointed at a belt; the models were not trained on anything
+else). A folder of frames is read in name order, so names must sort in frame order (true for the
+prepared SortWaste frames).
 
 ## Problems met and how they were handled
 
@@ -327,18 +330,18 @@ belt-motion tracker (e): approved and built on 2026-11-16 (Q-02).
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 251 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 254 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (251 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (254 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
 | 9 | LSTM temporal monitoring module | **completed and tested**: on annotation features (T-01) and retrained on detector features (Q-02: 7.12 points against 8.27 for persistence; Q-01 had tied) |
 | 10 | VAE/GAN module | **completed and tested** (V-01, V-02); the samples are not recognisable as their class and do not help the classifier, which the report states |
 | 11 | Purity and contamination controller | **completed and tested**, settings chosen on validation (Q-01, Q-02) and the student's threshold decision: all 4 due test alerts raised (6 false); belt-motion tracker, 713 of 839 objects counted. Measured weaknesses: objects the detector misses at 0.7 (metal 1 of 16, pead 146 of 217), false alerts |
-| 12 | Command-line or desktop application | partially implemented: `run.bat` with demo, video, image and camera modes; its chain ran with the trained detector in `evaluate` (44.4 frames/s), `run.bat` itself not yet tried with the trained models |
+| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32 |
 | 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
 | 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
@@ -354,7 +357,5 @@ belt-motion tracker (e): approved and built on 2026-11-16 (Q-02).
 
 ## Next steps
 
-1. Try `run.bat` with the trained models (demo mode on the test scenes).
-2. Commit the state of 2026-11-16 (the student's go-ahead for each commit).
-3. Week 8 documents, no GPU needed: technical report, model card, user guide, demo plan, metric
+1. Week 8 documents, no GPU needed: technical report, model card, user guide, demo plan, metric
    dashboard, final architecture diagram, contribution record; then a final clean rerun.
