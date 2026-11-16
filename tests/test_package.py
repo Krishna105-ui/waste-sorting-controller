@@ -28,6 +28,10 @@ class SelectionTest(unittest.TestCase):
             if "_smoke/" not in rel and not rel.startswith("models/pretrained/"):
                 self.assertIn(rel, self.set, rel)
 
+    def test_finished_stage_markers_go_in(self):
+        for p in (REPO / "reports" / ".stages").glob("*.done"):
+            self.assertIn(p.relative_to(REPO).as_posix(), self.set)
+
     def test_data_outputs_and_generated_files_never_go_in(self):
         for f in self.files:
             for bad in ("data/processed/", "outputs/", "dist/", "_smoke/", "models/pretrained/", "src-tauri/target/",

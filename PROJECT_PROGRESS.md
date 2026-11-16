@@ -84,7 +84,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01, Q-02 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 269, all passing, none skipped | `tests/` (29 files) | `test.bat` (1 min) |
+| Unit tests: 270, all passing, none skipped | `tests/` (29 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02 | |
 
@@ -200,7 +200,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 269 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 270 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
 | ... stage `qc` (14 + 5 tests) | the detection filter, motion tracking, the belt shift (common shift against entering and leaving objects, median refinement, fallback to the last shift) and the belt tracker (objects that move more than their size, missed frames), windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
@@ -341,11 +341,11 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 269 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 270 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (269 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (270 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |

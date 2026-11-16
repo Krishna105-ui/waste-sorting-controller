@@ -6,6 +6,7 @@
 
 Contents, all under one top folder WasteSortingController/:
     every file Git tracks (code, configurations, tests, documents, reports, figures, split lists)
+    the markers of the finished stages (reports/.stages/*.done), so train.bat status shows them as done
     the Git history (.git), so the commits and their dates can be read
     every trained weight file under models/ (the selected models and all compared runs)
     demo/sortwaste_test_scene.mp4, the demo scene (run.bat demo uses it)
@@ -60,6 +61,8 @@ def select_files():
     files = {p for p in git("ls-files", "-z").split("\0") if p}
     files |= {p.relative_to(REPO).as_posix() for p in (REPO / "models").rglob("*") if p.is_file()}
     files |= {p.relative_to(REPO).as_posix() for p in (REPO / ".git").rglob("*") if p.is_file()}
+    # which stages have finished (train.bat status; train.bat skips them): not in Git, but part of the state
+    files |= {p.relative_to(REPO).as_posix() for p in (REPO / "reports" / ".stages").glob("*.done")}
     notes = []
     for extra in EXTRA:
         if (REPO / extra).is_file():
