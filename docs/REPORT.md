@@ -19,8 +19,8 @@ choices were made on validation data; the test split was scored once, afterwards
 | 4. Optimization, learning rules and controlled experiments | optimization, learning rules, regularization, rigor (15%) | CT3, CT4, U1.4, U3 | written |
 | 5. Vision: classification, detection, segmentation | CNN classification, segmentation and detection (20%) | CT5, CT6a-e, U3.8, U4, P7b | written |
 | 6. Sequence and generative models | RNN/LSTM plus VAE/GAN (15%) | CT7a-b, U5.1-U5.2, P9a-b | written |
-| 7. The quality controller and the application | software engineering, testing, performance, usability (10%) | P7a, CT9e | to be written |
-| 8. Evaluation of the whole system | software engineering, testing, performance, usability (10%) | P10a, CT9g | to be written |
+| 7. The quality controller and the application | software engineering, testing, performance, usability (10%) | P7a, CT9e | written |
+| 8. Evaluation of the whole system | software engineering, testing, performance, usability (10%) | P10a, CT9g | written |
 | 9. Robustness and error analysis | report, reproducibility, responsible use (10%) | P10b, CT8f | to be written |
 | 10. Responsible use and limits | report, reproducibility, responsible use (10%) | P10c | to be written |
 | 11. Deployment recommendation (go / no-go) | industry readiness (acceptance criterion) | MA4 | to be written |
@@ -727,3 +727,219 @@ class-conditional samples. It is not claimed to help the classifier: on this dat
 not.
 
 ![The rare-class study](../reports/vae/vae_rare_study.png)
+
+---
+
+## 7. The quality controller and the application
+
+### 7.1 The processing chain
+
+The application (`wsc/app/`, started by `run.bat`) processes one frame at a time:
+
+```mermaid
+flowchart LR
+  F["frame (any size)"] --> L["shrink into a 640x384 canvas"]
+  L --> D["WasteYOLO-R18, float16 on the GPU:<br/>boxes, classes, scores"]
+  D --> S["which detections count:<br/>score at least 0.7;<br/>cross-class duplicates above IoU 0.7 dropped"]
+  S --> T["tracker: one belt shift per frame,<br/>each object counted once"]
+  T --> M["stream monitor: count purity of the<br/>last 25 frames, alert above 35% contaminants"]
+  T --> P["LSTM: purity of the next 2 s<br/>from the last 30 frames"]
+  M --> O["window, annotated MP4,<br/>per-frame and per-detection CSV, summary"]
+  P --> O
+```
+
+Every setting is read from what a training stage chose and saved: the detector from
+`models/detect/selected.json`; the score threshold, the duplicate rule, the tracker settings and the
+forecaster from `models/qc/selected.json` (stage `qc`). The application never decides a threshold
+itself, so what runs is exactly what was evaluated.
+
+**What the operator chooses.** The target stream (`configs/streams.yaml`): `plastic` by default, or
+`pet`, `cardboard`, `metal` or `cartons`. Count purity is the share of target-stream objects among
+all objects in the window; any other detected class counts as a contaminant. The alert limit (35%
+contaminants for the plastic stream) was set from the training split before any detector existed:
+about 1.35 times the stream's average contaminant share of 26%.
+
+### 7.2 How the settings were chosen: three rounds
+
+**Round 1, the first end-to-end run (E-01).** The chain met its speed targets at once, but it counted
+1,199 objects for 839 annotated (+43%), counted **no** metal object at all, and its LSTM, trained on
+annotations, was worse than persistence on detector output (11.39 against 8.23 points). Speed was
+not the problem; counting and the rare contaminants were.
+
+**Round 2, settings chosen on validation (Q-01, stage `qc`).** Three changes, each with a decision
+rule fixed before the run:
+
+- *Per-class score thresholds* (the best validation F1 per class) lowered the purity error, but
+  raised fewer of the due alerts, already on validation (1 of 3 against 3 of 3). The rule had looked
+  at purity error only.
+- *The tracker diagnosis* found the cause of the over-count: run on the **annotated** boxes, the IoU
+  tracker counted 2,269 objects for 866. At 5 frames per second the belt carries an object about 60
+  px, more than half its size, between frames, so consecutive boxes of one object hardly overlap
+  (median IoU 0.25). The best of 48 tracker settings reached a near-right total mostly by errors that
+  cancel: 362 extra counts against 391 missed objects.
+- *The LSTM retrained on detector features* tied persistence.
+
+**The student's two decisions on Q-01 (2026-11-16).** Return to the single score threshold, because
+raising due alerts is the controller's purpose; and build a tracker that follows the belt.
+
+**Round 3, the belt tracker (Q-02).** Before writing it, the training and validation annotations
+were checked: in every scene the objects move a median 60 px per frame to the left (the per-frame
+shift varies by about 2 px), and after removing each frame's shift an object's own displacement is
+4% of its size at the median. One shift per frame describes the motion. The tracker
+(`wsc/quality_control/tracker.py`, `motion="belt"`):
+
+1. estimates the frame's shift from the boxes alone: every pair of a previous and a current box
+   proposes its centre displacement; each proposal is scored by how well it carries the previous
+   boxes onto the current ones (summed IoU of overlaps of at least 0.5); the best is refined to the
+   median displacement of the boxes it matched. With fewer than two boxes matched, the last shift is
+   kept;
+2. expects each track at its last box moved by the belt's shift since then, and matches tracks to
+   boxes greedily by IoU, as before.
+
+The selection rule changed too, before the run: the best setting has the fewest **broken tracks +
+tracks on nothing + missed objects**, errors that cannot cancel. All 72 settings (motion off, per
+track or by the belt, with the 16 settings of Q-01 each) were scored on validation:
+
+| | Annotated boxes as input (validation, 866 objects) | Detections, best setting per motion option: validation errors that cannot cancel | Test: counted (839 annotated) | Test: broken tracks / on nothing / missed |
+|---|---|---|---|---|
+| motion off | 2,269 counted (default settings) | 660 | 745 | 258 / 9 / 361 |
+| motion per track (Q-01) | 2,035 counted (default settings with motion) | 464 | 690 | 122 / 32 / 303 |
+| **belt shift (chosen)** | **867 counted** | **284** | **713** | **22** / 64 / 212 |
+
+The shift estimated from the detections is within 10 px of the annotations' shift in every
+validation frame (median error 1.3 px). On the annotated boxes the belt tracker counts 867 objects for
+866, so tracking itself is solved. On the detections, 22 objects of 839 are counted twice; most of
+the remaining error is the 212 objects the detector misses at the score threshold 0.7, and 64 tracks
+follow detections of nothing. Per class on test the counts are close for `pet` (177 of 178), `ecal`
+(201 of 204), `mixed_plastic_rigid` (80 of 81) and `pet_oleo` (9 of 9), and short where the detector
+is weak: `pead` 146 of 217, `mixed_plastic_soft` 92 of 120, `cardboard` 7 of 14 and **`metal` 1 of
+16**. Metal is now a detection problem: at 0.7 the detector finds 9% of the validation metal boxes.
+
+The final settings: score threshold 0.7 for every class; cross-class duplicates dropped above IoU 0.7;
+belt-shift tracker, a track ends after 5 missed frames, matched at IoU 0.1, counted after 2 hits; the
+LSTM trained on detector features.
+
+### 7.3 The application
+
+| Mode | Command | What it does |
+|---|---|---|
+| menu | `run.bat` | asks for one of the modes below |
+| demo | `run.bat demo [--show]` | a SortWaste test scene as a video, processed, optionally shown live |
+| video | `run.bat video PATH [--show]` | a video file or a folder of frames (read in name order) |
+| image | `run.bat image PATH` | one image: annotated copy and a JSON list of objects |
+| camera | `run.bat camera` | the webcam, live, recorded like a video |
+
+Add `--cpu` to run without the GPU. Every run writes `outputs/<mode>_<name>_<time>/`: the annotated
+MP4 (or image), `frames.csv` (objects per class, window purity, alert and forecast for every frame),
+`detections.csv` (box, class, score and track id of every detection) and `summary.json` (objects
+counted per class, unique-object purity, frames in alert, speed). The summary carries the note that
+count purity is an image-based proxy, not mass purity.
+
+The live view is a Tkinter window, because the installed OpenCV build is the headless one. Each box
+carries its class, track number and score on a filled label in the class colour; a bar shows the
+window purity, the forecast and the objects counted; a red banner shows an active alert.
+
+**Tried with the trained models** (2026-11-16): the demo scene (195 frames) runs at 28.8 frames per
+second and counts 160 of its 174 annotated objects (the stage `evaluate`, reading the same frames as
+JPEGs instead of an MP4, counts 161); in the window it plays at 12.7 frames per second and closes by
+itself; image and video modes write their outputs. The camera mode was not tried: it needs a webcam
+over a belt, and on anything else (a desk under a webcam) the detections will mostly be wrong, as
+the application's command-line help says (`python -m wsc.app --help`).
+
+**Tests of the chain.** `tests/test_app.py` runs the chain on real frames of two sizes and checks the
+video outputs and the label drawing; `tests/test_qc_stage.py` checks the detection filter, the belt
+shift (a common shift against entering and leaving objects, the fallback) and the trackers on
+hand-made scenes (one of which showed the per-track IoU tracker linking an object to a different one
+two frames later); `tests/test_qc_artifacts.py` re-derives every choice of the stage `qc` from its
+stored validation numbers.
+
+---
+
+## 8. Evaluation of the whole system
+
+### 8.1 The measures the compendium names
+
+| Measure | Value (test split) | Where |
+|---|---|---|
+| **mAP** | detection mAP@0.5 **0.455**, mAP@0.5:0.95 0.332 (SortWaste); mask mAP@0.5 0.418 (ZeroWaste-f) | D-01, S-01 |
+| **macro F1** | material classification **0.655** (8 classes, object crops) | C-01 |
+| **IoU** | mIoU **0.367** over 4 classes (0.474 with background), ZeroWaste-f | S-01 |
+| **purity rate** | count purity per 5 s window, error **4.99** points (bias -3.2); area purity per frame, error 12.1 points (ZeroWaste-f) | Q-02, S-01 |
+| **frames per second** | whole application **44.2** (GPU, float32), 33.1 (GPU, float16), 8.1 (CPU); detector network alone 75 | E-01, D-01 |
+| contamination alerts | 4 of 4 due alerts raised; 6 false in 28 windows (140 s of footage, about 2.6 per minute) | Q-02 |
+| object counting | 713 of 839 (-15%); 22 counted twice | Q-02 |
+
+### 8.2 Speed and memory of the whole chain
+
+Measured by the stage `evaluate` (E-01, rerun with the final settings), one frame at a time, everything
+a deployed system does: read the JPEG from disk, detect, track, update the monitor and the forecast,
+draw.
+
+| Device and precision | Median ms per frame | 95th / 99th percentile | Frames per second | Detector ms | Tracker and monitor ms | Peak GPU memory |
+|---|---|---|---|---|---|---|
+| GPU, float32 | 20.7 | 33.2 / 34.0 | **44.2** | 15.0 | 1.6 | 103 MiB |
+| GPU, float16 | 27.9 | 43.8 / 47.9 | 33.1 | 21.2 | 1.8 | 110 MiB |
+| CPU, float32 | 123.8 | 136.7 / 137.9 | 8.1 | 118.7 | 1.3 | |
+
+The footage runs at 5 frames per second, so the GPU has nine times the speed it needs and even the
+CPU keeps up. Two observations:
+- Float16 is slower than float32 here, as in the detector benchmark (D-01). A likely cause, not
+  measured: with one small frame at a time, the casting overhead outweighs the cheaper arithmetic.
+- The detector's time varies between runs with the code unchanged (15.0 ms here, 14.4 ms in the
+  earlier run of E-01), so differences of a few frames per second between runs are not evidence.
+
+The weights file is 56.9 MiB; peak GPU memory (allocated by PyTorch, without the CUDA context) is 110
+MiB, far inside the 4 GB card.
+
+![Latency of the whole chain](../reports/benchmarks/benchmark_latency.png)
+
+### 8.3 Counting and unique-object purity per scene
+
+| Test scene | Frames | Annotated objects | Counted | Unique-object purity: annotated | counted |
+|---|---|---|---|---|---|
+| 0008-1805 | 195 | 174 | 161 | 68% | 68% |
+| 0008-2405 | 195 | 231 | 188 | 75% | 70% |
+| 0019-0226 | 195 | 193 | 174 | 77% | 78% |
+| 0019-2226 | 191 | 241 | 190 | 68% | 66% |
+
+Counted purity is within 5 points of the annotated purity in every scene (2.0 points on average,
+against 4.3 with the round-2 settings).
+
+![Objects counted per class](../reports/benchmarks/benchmark_counting.png)
+
+### 8.4 Purity and alerts
+
+The evaluation measures purity over consecutive, non-overlapping 5-second windows (28 on the test
+scenes), against the same rule applied to the annotations:
+
+| Score thresholds | Validation: due alerts found, false | Test: purity error (bias) | Test: due alerts found, false |
+|---|---|---|---|
+| **single, 0.7 (used)** | 3 of 3, 7 false | 4.99 points (-3.2) | **4 of 4**, 6 false |
+| per class (Q-01) | 1 of 3, 2 false | 3.96 points (+2.3) | 1 of 4, 1 false |
+
+The single threshold under-estimates purity by 3.2 points on average, and that bias is what makes it
+raise the due alerts, and also the false ones. The live application judges a rolling window of the
+last 25 frames at every frame, which makes the same bias visible: on the demo scene the alert banner
+is on in 90 of 195 frames, against 25 frames by the annotations (20 of them shared).
+
+### 8.5 The forecaster on detector output
+
+| Input | Forecaster | Composition error (points) | Purity error (points) | Alert F1 |
+|---|---|---|---|---|
+| annotations | LSTM trained on annotations | 4.05 | 6.37 | 0.53 |
+| detections | LSTM trained on annotations | 5.61 | 9.06 | 0.42 |
+| detections | **LSTM trained on detections (used)** | 5.25 | **7.12** | 0.28 |
+| detections | persistence | 6.33 | 8.27 | 0.38 |
+
+The gap between the first two rows is what the detector's misses and confusions cost a forecaster
+that never saw them. Retraining on detector features recovers part of it and beats persistence on
+the purity error, but not on the alerts.
+
+### 8.6 Confusion matrices and per-class figures
+
+Every stage writes its figures next to its report: the classifier's confusion matrix and per-class
+F1 (`reports/classify/`), the detectors' per-class AP and precision-recall curves
+(`reports/detect/`), the semantic confusion matrix and per-class IoU (`reports/segment/`), the
+detector's class confusion on test (`reports/robustness/`, chapter 9). A metric dashboard that
+collects the headline numbers of every stage in one page (`reports/dashboard.html`) is the last
+piece of week 8.
