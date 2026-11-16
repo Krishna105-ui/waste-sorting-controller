@@ -1,26 +1,36 @@
 # Stage "qc" (tools/run_qc.py): week 7. The quality-control settings of the application, chosen on the
 # SortWaste validation scenes (4 scenes, 780 frames); the test scenes are scored once, afterwards.
 # Candidates (a) to (c) of PROJECT_PROGRESS.md, approved by the student on 2026-11-16. The decision
-# rules below were fixed before the run (docs/EXPERIMENT_LOG.md, Q-01).
+# rules below were fixed before the run (docs/EXPERIMENT_LOG.md, Q-01); the student's two decisions on
+# Q-01 (single threshold; candidate (e), the belt tracker) and the changed tracker rule are Q-02.
 
 cache_score: 0.05                 # the detections are cached down to this score; no lower threshold is tried
 
 # (b) One score threshold per class: the threshold with the best F1 on the validation frames (a
 # detection is right if it overlaps an annotated box of its class by IoU >= match_iou; ties go to the
-# higher threshold). Rule: the per-class thresholds replace the single threshold of the stage
+# higher threshold). Rule (Q-01): the per-class thresholds replace the single threshold of the stage
 # "detect" if the validation purity error (5 s windows) is not higher with them.
+# `use`: "rule" applies that rule; "single" keeps the single threshold whatever the rule says. Set to
+# "single" by the student's decision of 2026-11-16 (Q-02): the per-class thresholds raise fewer of the
+# due contamination alerts on validation (1 of 3, against 3 of 3). They are still computed and reported.
 thresholds:
+  use: single
   grid: [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9]
   match_iou: 0.5
 
-# (a) Tracker. Every combination is run on the validation scenes; rule: the lowest total count error
-# (sum over the scenes of |objects counted - objects annotated|); ties go to the combination closest
-# to the default (fewest settings changed).
+# (a) and (e) Tracker. Every combination is run on the validation scenes. Rule (Q-02): the lowest
+# `criterion`, ties go to the combination closest to the default (fewest settings changed).
+#   uncancelled  broken tracks + tracks on nothing + missed objects, summed over the scenes (Q-02;
+#                these errors cannot cancel: in Q-01 the chosen setting reached a low total count
+#                error with 362 extra counts against 391 missed objects)
+#   count        the total count error, sum over the scenes of |objects counted - objects annotated| (Q-01)
 tracker:
+  criterion: uncancelled
   default: {agnostic_iou: null, motion: false, max_age: 2, iou_match: 0.3, min_hits: 2}
   grid:
     agnostic_iou: [null, 0.7, 0.5]   # class-agnostic NMS at this IoU over the kept boxes (null: off)
-    motion: [false, true]            # match a track by its box moved on by its last change per frame
+    motion: [false, true, belt]      # where a track is expected: at its last box; moved on by its own last
+                                     # change per frame (Q-01); moved by the belt's shift (one per frame, Q-02)
     max_age: [2, 5]                  # frames a track may miss before it ends
     iou_match: [0.3, 0.1]
     min_hits: [2, 3]                 # frames a track must be matched in to count as an object

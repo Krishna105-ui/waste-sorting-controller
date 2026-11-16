@@ -26,6 +26,7 @@ import numpy as np
 import torch
 
 from ..core import REPO, read_json, to_jsonable
+from ..quality_control.tracker import motion_text
 from .pipeline import Pipeline
 
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -172,8 +173,12 @@ def main(argv=None):
     if not (detect_dir / "selected.json").exists():
         raise SystemExit(f"[app] no trained detector in {detect_dir}: run 'train.bat detect' first")
     pipe = Pipeline(device, detect_dir, precision=args.precision, target=args.target)
-    thr = (f"per-class score thresholds {', '.join(f'{t:g}' for t in pipe.thresholds)} (stage qc)" if pipe.qc
-           else f"score threshold {pipe.detector.score_threshold}")
+    if pipe.qc and pipe.qc.get("threshold_source") == "per class":
+        thr = f"per-class score thresholds {', '.join(f'{t:g}' for t in pipe.thresholds)} (stage qc)"
+    else:
+        thr = f"score threshold {pipe.detector.score_threshold:g}" + (" (stage qc)" if pipe.qc else "")
+    if pipe.qc:
+        thr += f", tracker motion {motion_text(pipe.tracker.motion)}"
     print(f"[app] detector {pipe.detector.run} on {device}, {thr}, "
           f"forecaster {'on' if pipe.forecaster else 'off (run train.bat lstm)'}", flush=True)
 

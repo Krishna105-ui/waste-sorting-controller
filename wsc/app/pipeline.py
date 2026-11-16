@@ -4,8 +4,10 @@
 
 Everything is loaded from what the training stages chose and saved (models/<stage>/selected.json),
 so the application never re-decides a threshold. With the stage "qc" run (models/qc/selected.json,
-made for the same detector): one score threshold per class, the cross-class duplicate rule and the
-tracker settings chosen there on validation, and the forecaster it names. Without it: the single
+made for the same detector): its score thresholds (one per class, or the single threshold of the
+stage "detect": the student's decision, Q-02), the cross-class duplicate rule and the tracker
+settings chosen there on validation (motion off, per track or by the belt's shift), and the
+forecaster it names. Without it: the single
 score threshold chosen on validation by the stage "detect", the default tracker, and the LSTM seed
 chosen on validation by the stage "lstm".
 

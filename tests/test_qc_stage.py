@@ -12,7 +12,7 @@ sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 from wsc.data.stream import make_windows  # noqa: E402
 from wsc.quality_control.filtering import select_detections  # noqa: E402
-from wsc.quality_control.tracker import IoUTracker  # noqa: E402
+from wsc.quality_control.tracker import IoUTracker, estimate_shift  # noqa: E402
 
 
 def box(x, y=100, w=50, h=50):
@@ -53,6 +53,58 @@ class TrackerMotionTest(unittest.TestCase):
 
     def test_default_is_unchanged(self):
         self.assertFalse(IoUTracker(2).motion)
+
+
+class BeltShiftTest(unittest.TestCase):
+    def test_the_common_shift_wins_over_an_entering_and_a_leaving_object(self):
+        prev = np.array([box(100, 50), box(220, 120), box(400, 300), box(560, 200)], np.float64)
+        cur = prev[:3] + [-60, 1, -60, 1]                          # the last object left the view
+        cur = np.vstack([cur, box(900, 100)])                      # a new object entered
+        shift, support = estimate_shift(prev, cur)
+        np.testing.assert_allclose(shift, [-60, 1])
+        self.assertEqual(support, 3)
+
+    def test_the_median_of_the_matched_boxes_refines_the_shift(self):
+        prev = np.array([box(100), box(300), box(500)], np.float64)
+        cur = prev + np.array([[-58, 0, -58, 0], [-60, 0, -60, 0], [-63, 0, -63, 0]])
+        shift, support = estimate_shift(prev, cur)
+        np.testing.assert_allclose(shift, [-60, 0])
+        self.assertEqual(support, 3)
+
+    def test_too_few_boxes_keep_the_last_shift(self):
+        self.assertEqual(estimate_shift([box(100)], [box(40)], prior=(-55, 0))[1], 0)
+        np.testing.assert_allclose(estimate_shift([box(100)], [box(40)], prior=(-55, 0))[0], [-55, 0])
+        np.testing.assert_allclose(estimate_shift(np.zeros((0, 4)), [box(40), box(300)], prior=(-55, 0))[0], [-55, 0])
+
+
+class BeltTrackerTest(unittest.TestCase):
+    def run_scene(self, motion, missed=()):
+        """Three objects 50 px wide, 150 px apart, carried 60 px per frame: consecutive boxes of one object do
+        not overlap at all (and no box overlaps another object's box of up to 3 frames before by IoU 0.3).
+        Object 1 is missed in the frames listed."""
+        tr = IoUTracker(2, iou_match=0.3, max_age=2, min_hits=2, motion=motion)
+        for f in range(7):
+            boxes = [box(600 + 150 * k - 60 * f) for k in range(3) if not (k == 1 and f in missed)]
+            tr.update(np.array(boxes, np.float64), np.ones(len(boxes)), np.zeros(len(boxes), int))
+        return tr
+
+    def test_belt_links_objects_that_move_more_than_their_size(self):
+        self.assertEqual(int(self.run_scene(False).counts().sum()), 0)          # every box starts a new track
+        self.assertEqual(int(self.run_scene(True).counts().sum()), 0)           # no first link, so no velocity
+        tr = self.run_scene("belt")
+        self.assertEqual(int(tr.counts().sum()), 3)
+        np.testing.assert_allclose([s[:2] for s in tr.shifts[1:]], [[-60, 0]] * 6)
+
+    def test_belt_bridges_missed_frames(self):
+        tr = self.run_scene("belt", missed=(2, 3))
+        self.assertEqual(int(tr.counts().sum()), 3)                 # object 1 is found 3 shifts later
+        self.assertEqual(len(tr.confirmed()), 3)
+
+    def test_unknown_motion_is_refused(self):
+        for bad in ("velocity", 1, None):
+            with self.assertRaises(ValueError):
+                IoUTracker(2, motion=bad)
+        self.assertEqual(IoUTracker(2, motion="belt").motion, "belt")
 
 
 class WindowTargetsTest(unittest.TestCase):

@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-16 00:58:50",
+  "generated": "2026-11-16 18:01:21",
   "smoke": false,
   "class_names": [
     "pet",
@@ -17,6 +17,7 @@
   "config": {
     "cache_score": 0.05,
     "thresholds": {
+      "use": "single",
       "grid": [
         0.05,
         0.1,
@@ -40,6 +41,7 @@
       "match_iou": 0.5
     },
     "tracker": {
+      "criterion": "uncancelled",
       "default": {
         "agnostic_iou": null,
         "motion": false,
@@ -55,7 +57,8 @@
         ],
         "motion": [
           false,
-          true
+          true,
+          "belt"
         ],
         "max_age": [
           2,
@@ -955,6 +958,8 @@
           "bias_points": -6.177998322829031,
           "true_alerts": 3,
           "raised_alerts": 10,
+          "alerts_found": 3,
+          "false_alerts": 7,
           "alert_precision": 0.3,
           "alert_recall": 1.0
         },
@@ -966,6 +971,8 @@
           "bias_points": -2.077126163650349,
           "true_alerts": 3,
           "raised_alerts": 3,
+          "alerts_found": 1,
+          "false_alerts": 2,
           "alert_precision": 0.3333333333333333,
           "alert_recall": 0.3333333333333333
         }
@@ -979,6 +986,8 @@
           "bias_points": -3.2302980385520126,
           "true_alerts": 4,
           "raised_alerts": 10,
+          "alerts_found": 4,
+          "false_alerts": 6,
           "alert_precision": 0.4,
           "alert_recall": 1.0
         },
@@ -990,15 +999,20 @@
           "bias_points": 2.260010024954515,
           "true_alerts": 4,
           "raised_alerts": 2,
+          "alerts_found": 1,
+          "false_alerts": 1,
           "alert_precision": 0.5,
           "alert_recall": 0.25
         }
       }
     },
-    "adopted": true,
-    "decision": "Per-class thresholds adopted: validation purity error 5.77 points against 6.80 with the single threshold."
+    "use": "single",
+    "rule_prefers_per_class": true,
+    "adopted": false,
+    "decision": "Single threshold 0.7 used: the student's decision of 2026-11-16 (experiment log Q-02). The rule of Q-01 would adopt the per-class thresholds (validation purity error 5.77 points against 6.80), but on validation they raise 1 of the 3 due alerts (2 false), against 3 of the 3 due alerts (7 false) with the single threshold: raising the due alerts is the controller's purpose."
   },
   "tracker": {
+    "criterion": "uncancelled",
     "default": {
       "agnostic_iou": null,
       "motion": false,
@@ -1008,10 +1022,10 @@
     },
     "chosen": {
       "agnostic_iou": 0.7,
-      "motion": true,
-      "max_age": 2,
-      "iou_match": 0.3,
-      "min_hits": 3
+      "motion": "belt",
+      "max_age": 5,
+      "iou_match": 0.1,
+      "min_hits": 2
     },
     "grid": [
       {
@@ -1020,7 +1034,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1557
+        "val_error": 1356,
+        "val_count_error": 528,
+        "val_uncancelled_error": 1356
       },
       {
         "agnostic_iou": null,
@@ -1028,7 +1044,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 435
+        "val_error": 897,
+        "val_count_error": 157,
+        "val_uncancelled_error": 897
       },
       {
         "agnostic_iou": null,
@@ -1036,7 +1054,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 968
+        "val_error": 910,
+        "val_count_error": 322,
+        "val_uncancelled_error": 910
       },
       {
         "agnostic_iou": null,
@@ -1044,7 +1064,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 510
+        "val_error": 678,
+        "val_count_error": 58,
+        "val_uncancelled_error": 678
       },
       {
         "agnostic_iou": null,
@@ -1052,7 +1074,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1364
+        "val_error": 1378,
+        "val_count_error": 592,
+        "val_uncancelled_error": 1378
       },
       {
         "agnostic_iou": null,
@@ -1060,7 +1084,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 531
+        "val_error": 958,
+        "val_count_error": 88,
+        "val_uncancelled_error": 958
       },
       {
         "agnostic_iou": null,
@@ -1068,7 +1094,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 509
+        "val_error": 781,
+        "val_count_error": 115,
+        "val_uncancelled_error": 781
       },
       {
         "agnostic_iou": null,
@@ -1076,7 +1104,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 260
+        "val_error": 660,
+        "val_count_error": 90,
+        "val_uncancelled_error": 660
       },
       {
         "agnostic_iou": null,
@@ -1084,7 +1114,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1297
+        "val_error": 1182,
+        "val_count_error": 388,
+        "val_uncancelled_error": 1182
       },
       {
         "agnostic_iou": null,
@@ -1092,7 +1124,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 62
+        "val_error": 723,
+        "val_count_error": 343,
+        "val_uncancelled_error": 723
       },
       {
         "agnostic_iou": null,
@@ -1100,7 +1134,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 893
+        "val_error": 700,
+        "val_count_error": 220,
+        "val_uncancelled_error": 700
       },
       {
         "agnostic_iou": null,
@@ -1108,7 +1144,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 292
+        "val_error": 491,
+        "val_count_error": 123,
+        "val_uncancelled_error": 491
       },
       {
         "agnostic_iou": null,
@@ -1116,7 +1154,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1603
+        "val_error": 1334,
+        "val_count_error": 620,
+        "val_uncancelled_error": 1334
       },
       {
         "agnostic_iou": null,
@@ -1124,7 +1164,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 255
+        "val_error": 786,
+        "val_count_error": 212,
+        "val_uncancelled_error": 786
       },
       {
         "agnostic_iou": null,
@@ -1132,7 +1174,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 918
+        "val_error": 697,
+        "val_count_error": 225,
+        "val_uncancelled_error": 697
       },
       {
         "agnostic_iou": null,
@@ -1140,7 +1184,89 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 354
+        "val_error": 464,
+        "val_count_error": 130,
+        "val_uncancelled_error": 464
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.3,
+        "min_hits": 2,
+        "val_error": 335,
+        "val_count_error": 61,
+        "val_uncancelled_error": 335
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.3,
+        "min_hits": 3,
+        "val_error": 330,
+        "val_count_error": 130,
+        "val_uncancelled_error": 330
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.1,
+        "min_hits": 2,
+        "val_error": 329,
+        "val_count_error": 75,
+        "val_uncancelled_error": 329
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.1,
+        "min_hits": 3,
+        "val_error": 324,
+        "val_count_error": 134,
+        "val_uncancelled_error": 324
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.3,
+        "min_hits": 2,
+        "val_error": 290,
+        "val_count_error": 100,
+        "val_uncancelled_error": 290
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.3,
+        "min_hits": 3,
+        "val_error": 295,
+        "val_count_error": 157,
+        "val_uncancelled_error": 295
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.1,
+        "min_hits": 2,
+        "val_error": 287,
+        "val_count_error": 109,
+        "val_uncancelled_error": 287
+      },
+      {
+        "agnostic_iou": null,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.1,
+        "min_hits": 3,
+        "val_error": 292,
+        "val_count_error": 158,
+        "val_uncancelled_error": 292
       },
       {
         "agnostic_iou": 0.7,
@@ -1148,7 +1274,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1349
+        "val_error": 1353,
+        "val_count_error": 525,
+        "val_uncancelled_error": 1353
       },
       {
         "agnostic_iou": 0.7,
@@ -1156,7 +1284,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 309
+        "val_error": 895,
+        "val_count_error": 159,
+        "val_uncancelled_error": 895
       },
       {
         "agnostic_iou": 0.7,
@@ -1164,7 +1294,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 798
+        "val_error": 910,
+        "val_count_error": 324,
+        "val_uncancelled_error": 910
       },
       {
         "agnostic_iou": 0.7,
@@ -1172,7 +1304,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 359
+        "val_error": 678,
+        "val_count_error": 58,
+        "val_uncancelled_error": 678
       },
       {
         "agnostic_iou": 0.7,
@@ -1180,7 +1314,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1174
+        "val_error": 1375,
+        "val_count_error": 589,
+        "val_uncancelled_error": 1375
       },
       {
         "agnostic_iou": 0.7,
@@ -1188,7 +1324,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 393
+        "val_error": 956,
+        "val_count_error": 86,
+        "val_uncancelled_error": 956
       },
       {
         "agnostic_iou": 0.7,
@@ -1196,7 +1334,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 397
+        "val_error": 779,
+        "val_count_error": 113,
+        "val_uncancelled_error": 779
       },
       {
         "agnostic_iou": 0.7,
@@ -1204,7 +1344,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 141
+        "val_error": 660,
+        "val_count_error": 92,
+        "val_uncancelled_error": 660
       },
       {
         "agnostic_iou": 0.7,
@@ -1212,7 +1354,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1118
+        "val_error": 1182,
+        "val_count_error": 388,
+        "val_uncancelled_error": 1182
       },
       {
         "agnostic_iou": 0.7,
@@ -1220,7 +1364,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 53
+        "val_error": 722,
+        "val_count_error": 344,
+        "val_uncancelled_error": 722
       },
       {
         "agnostic_iou": 0.7,
@@ -1228,7 +1374,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 738
+        "val_error": 716,
+        "val_count_error": 232,
+        "val_uncancelled_error": 716
       },
       {
         "agnostic_iou": 0.7,
@@ -1236,7 +1384,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 226
+        "val_error": 510,
+        "val_count_error": 106,
+        "val_uncancelled_error": 510
       },
       {
         "agnostic_iou": 0.7,
@@ -1244,7 +1394,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1389
+        "val_error": 1335,
+        "val_count_error": 619,
+        "val_uncancelled_error": 1335
       },
       {
         "agnostic_iou": 0.7,
@@ -1252,7 +1404,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 172
+        "val_error": 786,
+        "val_count_error": 212,
+        "val_uncancelled_error": 786
       },
       {
         "agnostic_iou": 0.7,
@@ -1260,7 +1414,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 760
+        "val_error": 710,
+        "val_count_error": 236,
+        "val_uncancelled_error": 710
       },
       {
         "agnostic_iou": 0.7,
@@ -1268,7 +1424,89 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 237
+        "val_error": 483,
+        "val_count_error": 113,
+        "val_uncancelled_error": 483
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.3,
+        "min_hits": 2,
+        "val_error": 332,
+        "val_count_error": 64,
+        "val_uncancelled_error": 332
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.3,
+        "min_hits": 3,
+        "val_error": 328,
+        "val_count_error": 132,
+        "val_uncancelled_error": 328
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.1,
+        "min_hits": 2,
+        "val_error": 326,
+        "val_count_error": 78,
+        "val_uncancelled_error": 326
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.1,
+        "min_hits": 3,
+        "val_error": 321,
+        "val_count_error": 137,
+        "val_uncancelled_error": 321
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.3,
+        "min_hits": 2,
+        "val_error": 287,
+        "val_count_error": 103,
+        "val_uncancelled_error": 287
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.3,
+        "min_hits": 3,
+        "val_error": 293,
+        "val_count_error": 159,
+        "val_uncancelled_error": 293
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.1,
+        "min_hits": 2,
+        "val_error": 284,
+        "val_count_error": 112,
+        "val_uncancelled_error": 284
+      },
+      {
+        "agnostic_iou": 0.7,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.1,
+        "min_hits": 3,
+        "val_error": 289,
+        "val_count_error": 161,
+        "val_uncancelled_error": 289
       },
       {
         "agnostic_iou": 0.5,
@@ -1276,7 +1514,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1322
+        "val_error": 1353,
+        "val_count_error": 525,
+        "val_uncancelled_error": 1353
       },
       {
         "agnostic_iou": 0.5,
@@ -1284,7 +1524,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 294
+        "val_error": 895,
+        "val_count_error": 159,
+        "val_uncancelled_error": 895
       },
       {
         "agnostic_iou": 0.5,
@@ -1292,7 +1534,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 780
+        "val_error": 909,
+        "val_count_error": 325,
+        "val_uncancelled_error": 909
       },
       {
         "agnostic_iou": 0.5,
@@ -1300,7 +1544,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 346
+        "val_error": 678,
+        "val_count_error": 58,
+        "val_uncancelled_error": 678
       },
       {
         "agnostic_iou": 0.5,
@@ -1308,7 +1554,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1158
+        "val_error": 1375,
+        "val_count_error": 589,
+        "val_uncancelled_error": 1375
       },
       {
         "agnostic_iou": 0.5,
@@ -1316,7 +1564,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 385
+        "val_error": 956,
+        "val_count_error": 86,
+        "val_uncancelled_error": 956
       },
       {
         "agnostic_iou": 0.5,
@@ -1324,7 +1574,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 389
+        "val_error": 780,
+        "val_count_error": 112,
+        "val_uncancelled_error": 780
       },
       {
         "agnostic_iou": 0.5,
@@ -1332,7 +1584,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 135
+        "val_error": 661,
+        "val_count_error": 93,
+        "val_uncancelled_error": 661
       },
       {
         "agnostic_iou": 0.5,
@@ -1340,7 +1594,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1094
+        "val_error": 1182,
+        "val_count_error": 388,
+        "val_uncancelled_error": 1182
       },
       {
         "agnostic_iou": 0.5,
@@ -1348,7 +1604,9 @@
         "max_age": 2,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 55
+        "val_error": 722,
+        "val_count_error": 344,
+        "val_uncancelled_error": 722
       },
       {
         "agnostic_iou": 0.5,
@@ -1356,7 +1614,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 710
+        "val_error": 716,
+        "val_count_error": 232,
+        "val_uncancelled_error": 716
       },
       {
         "agnostic_iou": 0.5,
@@ -1364,7 +1624,9 @@
         "max_age": 2,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 225
+        "val_error": 510,
+        "val_count_error": 106,
+        "val_uncancelled_error": 510
       },
       {
         "agnostic_iou": 0.5,
@@ -1372,7 +1634,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 2,
-        "val_error": 1363
+        "val_error": 1335,
+        "val_count_error": 619,
+        "val_uncancelled_error": 1335
       },
       {
         "agnostic_iou": 0.5,
@@ -1380,7 +1644,9 @@
         "max_age": 5,
         "iou_match": 0.3,
         "min_hits": 3,
-        "val_error": 165
+        "val_error": 786,
+        "val_count_error": 212,
+        "val_uncancelled_error": 786
       },
       {
         "agnostic_iou": 0.5,
@@ -1388,7 +1654,9 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 2,
-        "val_error": 739
+        "val_error": 710,
+        "val_count_error": 236,
+        "val_uncancelled_error": 710
       },
       {
         "agnostic_iou": 0.5,
@@ -1396,11 +1664,167 @@
         "max_age": 5,
         "iou_match": 0.1,
         "min_hits": 3,
-        "val_error": 234
+        "val_error": 483,
+        "val_count_error": 113,
+        "val_uncancelled_error": 483
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.3,
+        "min_hits": 2,
+        "val_error": 332,
+        "val_count_error": 64,
+        "val_uncancelled_error": 332
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.3,
+        "min_hits": 3,
+        "val_error": 328,
+        "val_count_error": 132,
+        "val_uncancelled_error": 328
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.1,
+        "min_hits": 2,
+        "val_error": 326,
+        "val_count_error": 78,
+        "val_uncancelled_error": 326
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 2,
+        "iou_match": 0.1,
+        "min_hits": 3,
+        "val_error": 321,
+        "val_count_error": 137,
+        "val_uncancelled_error": 321
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.3,
+        "min_hits": 2,
+        "val_error": 287,
+        "val_count_error": 103,
+        "val_uncancelled_error": 287
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.3,
+        "min_hits": 3,
+        "val_error": 293,
+        "val_count_error": 159,
+        "val_uncancelled_error": 293
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.1,
+        "min_hits": 2,
+        "val_error": 284,
+        "val_count_error": 112,
+        "val_uncancelled_error": 284
+      },
+      {
+        "agnostic_iou": 0.5,
+        "motion": "belt",
+        "max_age": 5,
+        "iou_match": 0.1,
+        "min_hits": 3,
+        "val_error": 289,
+        "val_count_error": 161,
+        "val_uncancelled_error": 289
       }
     ],
-    "chosen_val_error": 53,
-    "default_val_error": 1557,
+    "chosen_val_error": 284,
+    "default_val_error": 1356,
+    "chosen_val": {
+      "annotated": 866,
+      "counted": 754,
+      "broken_tracks": 16,
+      "tracks_on_nothing": 70,
+      "objects_missed": 198,
+      "count": 112,
+      "uncancelled": 284
+    },
+    "default_val": {
+      "annotated": 866,
+      "counted": 1394,
+      "broken_tracks": 921,
+      "tracks_on_nothing": 21,
+      "objects_missed": 414,
+      "count": 528,
+      "uncancelled": 1356
+    },
+    "families": {
+      "off": {
+        "setting": {
+          "agnostic_iou": null,
+          "motion": false,
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 3
+        },
+        "val": {
+          "annotated": 866,
+          "counted": 776,
+          "broken_tracks": 277,
+          "tracks_on_nothing": 8,
+          "objects_missed": 375,
+          "count": 90,
+          "uncancelled": 660
+        }
+      },
+      "per_track": {
+        "setting": {
+          "agnostic_iou": null,
+          "motion": true,
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 3
+        },
+        "val": {
+          "annotated": 866,
+          "counted": 736,
+          "broken_tracks": 139,
+          "tracks_on_nothing": 28,
+          "objects_missed": 297,
+          "count": 130,
+          "uncancelled": 464
+        }
+      },
+      "belt": {
+        "setting": {
+          "agnostic_iou": 0.7,
+          "motion": "belt",
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 2
+        },
+        "val": {
+          "annotated": 866,
+          "counted": 754,
+          "broken_tracks": 16,
+          "tracks_on_nothing": 70,
+          "objects_missed": 198,
+          "count": 112,
+          "uncancelled": 284
+        }
+      }
+    },
     "diagnosis": [
       {
         "input": "annotated boxes (control)",
@@ -1409,32 +1833,70 @@
         "counted": 2269,
         "broken_tracks": 1668,
         "tracks_on_nothing": 0,
-        "objects_missed": 265
+        "objects_missed": 265,
+        "count": 1403,
+        "uncancelled": 1933
+      },
+      {
+        "input": "annotated boxes (control)",
+        "settings": "default, motion belt shift",
+        "annotated": 866,
+        "counted": 867,
+        "broken_tracks": 9,
+        "tracks_on_nothing": 0,
+        "objects_missed": 8,
+        "count": 7,
+        "uncancelled": 17
       },
       {
         "input": "detections",
         "settings": "default",
         "annotated": 866,
-        "counted": 2423,
-        "broken_tracks": 1735,
-        "tracks_on_nothing": 66,
-        "objects_missed": 244
+        "counted": 1394,
+        "broken_tracks": 921,
+        "tracks_on_nothing": 21,
+        "objects_missed": 414,
+        "count": 528,
+        "uncancelled": 1356
       },
       {
         "input": "detections",
         "settings": "chosen",
         "annotated": 866,
-        "counted": 837,
-        "broken_tracks": 318,
-        "tracks_on_nothing": 44,
-        "objects_missed": 391
+        "counted": 754,
+        "broken_tracks": 16,
+        "tracks_on_nothing": 70,
+        "objects_missed": 198,
+        "count": 112,
+        "uncancelled": 284
       }
     ],
-    "duplicate_share_val": 0.07074367685919215,
+    "belt": {
+      "frames": 776,
+      "median_shift_px": [
+        -60.00875000000003,
+        -0.5300000000000153
+      ],
+      "shift_iqr_px": 2.1747403768968425,
+      "residual_median": 0.03917050897420495,
+      "residual_p90": 0.19432861318540903,
+      "residual_below_quarter": 0.9260595130748422,
+      "estimate_median_error_px": 1.314480989202214,
+      "estimate_within_10px": 0.9974226804123711,
+      "estimate_kept_last_shift": 0.0
+    },
+    "duplicate_share_val": 0.0007205476161883031,
     "test": {
       "default": {
+        "setting": {
+          "agnostic_iou": null,
+          "motion": false,
+          "max_age": 2,
+          "iou_match": 0.3,
+          "min_hits": 2
+        },
         "annotated": 839,
-        "counted": 2105,
+        "counted": 1199,
         "annotated_per_class": [
           178,
           217,
@@ -1446,20 +1908,24 @@
           9
         ],
         "counted_per_class": [
-          477,
-          560,
-          311,
-          479,
-          3,
-          24,
-          234,
-          17
+          315,
+          276,
+          106,
+          351,
+          0,
+          7,
+          134,
+          10
         ],
+        "broken_tracks": 713,
+        "tracks_on_nothing": 34,
+        "objects_missed": 387,
+        "uncancelled": 1134,
         "scenes": [
           {
             "scene": "0008-1805",
             "annotated": 174,
-            "counted": 460,
+            "counted": 276,
             "annotated_per_class": [
               39,
               43,
@@ -1471,20 +1937,27 @@
               1
             ],
             "counted_per_class": [
-              99,
-              149,
-              65,
-              101,
-              1,
-              7,
-              34,
-              4
-            ]
+              55,
+              73,
+              25,
+              88,
+              0,
+              2,
+              32,
+              1
+            ],
+            "breakdown": {
+              "annotated": 174,
+              "counted": 276,
+              "broken_tracks": 165,
+              "tracks_on_nothing": 4,
+              "objects_missed": 67
+            }
           },
           {
             "scene": "0008-2405",
             "annotated": 231,
-            "counted": 600,
+            "counted": 317,
             "annotated_per_class": [
               57,
               50,
@@ -1496,20 +1969,27 @@
               5
             ],
             "counted_per_class": [
-              151,
-              116,
-              112,
-              138,
-              1,
-              4,
-              71,
-              7
-            ]
+              102,
+              52,
+              32,
+              91,
+              0,
+              0,
+              36,
+              4
+            ],
+            "breakdown": {
+              "annotated": 231,
+              "counted": 317,
+              "broken_tracks": 184,
+              "tracks_on_nothing": 5,
+              "objects_missed": 103
+            }
           },
           {
             "scene": "0019-0226",
             "annotated": 193,
-            "counted": 489,
+            "counted": 269,
             "annotated_per_class": [
               40,
               67,
@@ -1521,20 +2001,27 @@
               0
             ],
             "counted_per_class": [
-              127,
-              124,
-              70,
-              91,
+              89,
+              62,
+              26,
+              53,
               0,
-              9,
-              67,
-              1
-            ]
+              2,
+              37,
+              0
+            ],
+            "breakdown": {
+              "annotated": 193,
+              "counted": 269,
+              "broken_tracks": 161,
+              "tracks_on_nothing": 7,
+              "objects_missed": 92
+            }
           },
           {
             "scene": "0019-2226",
             "annotated": 241,
-            "counted": 556,
+            "counted": 337,
             "annotated_per_class": [
               42,
               57,
@@ -1546,21 +2033,35 @@
               3
             ],
             "counted_per_class": [
-              100,
-              171,
-              64,
-              149,
-              1,
-              4,
-              62,
+              69,
+              89,
+              23,
+              119,
+              0,
+              3,
+              29,
               5
-            ]
+            ],
+            "breakdown": {
+              "annotated": 241,
+              "counted": 337,
+              "broken_tracks": 203,
+              "tracks_on_nothing": 18,
+              "objects_missed": 125
+            }
           }
         ]
       },
       "chosen": {
+        "setting": {
+          "agnostic_iou": 0.7,
+          "motion": "belt",
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 2
+        },
         "annotated": 839,
-        "counted": 699,
+        "counted": 713,
         "annotated_per_class": [
           178,
           217,
@@ -1572,20 +2073,24 @@
           9
         ],
         "counted_per_class": [
-          192,
+          177,
           146,
-          100,
-          158,
-          0,
-          13,
-          83,
-          7
+          92,
+          201,
+          1,
+          7,
+          80,
+          9
         ],
+        "broken_tracks": 22,
+        "tracks_on_nothing": 64,
+        "objects_missed": 212,
+        "uncancelled": 298,
         "scenes": [
           {
             "scene": "0008-1805",
             "annotated": 174,
-            "counted": 151,
+            "counted": 161,
             "annotated_per_class": [
               39,
               43,
@@ -1597,20 +2102,27 @@
               1
             ],
             "counted_per_class": [
-              52,
-              28,
-              26,
-              32,
-              0,
+              40,
+              33,
+              18,
+              48,
               1,
-              12,
-              0
-            ]
+              2,
+              18,
+              1
+            ],
+            "breakdown": {
+              "annotated": 174,
+              "counted": 161,
+              "broken_tracks": 4,
+              "tracks_on_nothing": 12,
+              "objects_missed": 29
+            }
           },
           {
             "scene": "0008-2405",
             "annotated": 231,
-            "counted": 198,
+            "counted": 188,
             "annotated_per_class": [
               57,
               50,
@@ -1622,20 +2134,27 @@
               5
             ],
             "counted_per_class": [
-              66,
-              30,
-              26,
-              36,
-              0,
-              4,
+              54,
+              27,
               32,
+              56,
+              0,
+              0,
+              15,
               4
-            ]
+            ],
+            "breakdown": {
+              "annotated": 231,
+              "counted": 188,
+              "broken_tracks": 7,
+              "tracks_on_nothing": 17,
+              "objects_missed": 67
+            }
           },
           {
             "scene": "0019-0226",
             "annotated": 193,
-            "counted": 165,
+            "counted": 174,
             "annotated_per_class": [
               40,
               67,
@@ -1647,20 +2166,27 @@
               0
             ],
             "counted_per_class": [
-              39,
-              42,
-              25,
-              32,
+              46,
+              44,
+              24,
+              34,
               0,
-              5,
+              4,
               22,
               0
-            ]
+            ],
+            "breakdown": {
+              "annotated": 193,
+              "counted": 174,
+              "broken_tracks": 7,
+              "tracks_on_nothing": 13,
+              "objects_missed": 39
+            }
           },
           {
             "scene": "0019-2226",
             "annotated": 241,
-            "counted": 185,
+            "counted": 190,
             "annotated_per_class": [
               42,
               57,
@@ -1672,15 +2198,517 @@
               3
             ],
             "counted_per_class": [
-              35,
-              46,
-              23,
-              58,
+              37,
+              42,
+              18,
+              63,
               0,
-              3,
+              1,
+              25,
+              4
+            ],
+            "breakdown": {
+              "annotated": 241,
+              "counted": 190,
+              "broken_tracks": 4,
+              "tracks_on_nothing": 22,
+              "objects_missed": 77
+            }
+          }
+        ]
+      },
+      "best_off": {
+        "setting": {
+          "agnostic_iou": null,
+          "motion": false,
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 3
+        },
+        "annotated": 839,
+        "counted": 745,
+        "annotated_per_class": [
+          178,
+          217,
+          120,
+          204,
+          16,
+          14,
+          81,
+          9
+        ],
+        "counted_per_class": [
+          191,
+          158,
+          67,
+          245,
+          0,
+          3,
+          75,
+          6
+        ],
+        "broken_tracks": 258,
+        "tracks_on_nothing": 9,
+        "objects_missed": 361,
+        "uncancelled": 628,
+        "scenes": [
+          {
+            "scene": "0008-1805",
+            "annotated": 174,
+            "counted": 179,
+            "annotated_per_class": [
+              39,
+              43,
+              25,
+              45,
+              5,
+              5,
+              11,
+              1
+            ],
+            "counted_per_class": [
+              38,
+              36,
+              13,
+              73,
+              0,
+              0,
               17,
+              2
+            ],
+            "breakdown": {
+              "annotated": 174,
+              "counted": 179,
+              "broken_tracks": 66,
+              "tracks_on_nothing": 2,
+              "objects_missed": 63
+            }
+          },
+          {
+            "scene": "0008-2405",
+            "annotated": 231,
+            "counted": 174,
+            "annotated_per_class": [
+              57,
+              50,
+              41,
+              50,
+              4,
+              4,
+              20,
+              5
+            ],
+            "counted_per_class": [
+              54,
+              25,
+              27,
+              51,
+              0,
+              0,
+              14,
               3
-            ]
+            ],
+            "breakdown": {
+              "annotated": 231,
+              "counted": 174,
+              "broken_tracks": 45,
+              "tracks_on_nothing": 1,
+              "objects_missed": 103
+            }
+          },
+          {
+            "scene": "0019-0226",
+            "annotated": 193,
+            "counted": 199,
+            "annotated_per_class": [
+              40,
+              67,
+              20,
+              39,
+              1,
+              4,
+              22,
+              0
+            ],
+            "counted_per_class": [
+              58,
+              53,
+              15,
+              48,
+              0,
+              2,
+              23,
+              0
+            ],
+            "breakdown": {
+              "annotated": 193,
+              "counted": 199,
+              "broken_tracks": 78,
+              "tracks_on_nothing": 3,
+              "objects_missed": 75
+            }
+          },
+          {
+            "scene": "0019-2226",
+            "annotated": 241,
+            "counted": 193,
+            "annotated_per_class": [
+              42,
+              57,
+              34,
+              70,
+              6,
+              1,
+              28,
+              3
+            ],
+            "counted_per_class": [
+              41,
+              44,
+              12,
+              73,
+              0,
+              1,
+              21,
+              1
+            ],
+            "breakdown": {
+              "annotated": 241,
+              "counted": 193,
+              "broken_tracks": 69,
+              "tracks_on_nothing": 3,
+              "objects_missed": 120
+            }
+          }
+        ]
+      },
+      "best_per_track": {
+        "setting": {
+          "agnostic_iou": null,
+          "motion": true,
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 3
+        },
+        "annotated": 839,
+        "counted": 690,
+        "annotated_per_class": [
+          178,
+          217,
+          120,
+          204,
+          16,
+          14,
+          81,
+          9
+        ],
+        "counted_per_class": [
+          190,
+          149,
+          70,
+          177,
+          0,
+          4,
+          91,
+          9
+        ],
+        "broken_tracks": 122,
+        "tracks_on_nothing": 32,
+        "objects_missed": 303,
+        "uncancelled": 457,
+        "scenes": [
+          {
+            "scene": "0008-1805",
+            "annotated": 174,
+            "counted": 157,
+            "annotated_per_class": [
+              39,
+              43,
+              25,
+              45,
+              5,
+              5,
+              11,
+              1
+            ],
+            "counted_per_class": [
+              44,
+              37,
+              12,
+              45,
+              0,
+              1,
+              17,
+              1
+            ],
+            "breakdown": {
+              "annotated": 174,
+              "counted": 157,
+              "broken_tracks": 28,
+              "tracks_on_nothing": 7,
+              "objects_missed": 52
+            }
+          },
+          {
+            "scene": "0008-2405",
+            "annotated": 231,
+            "counted": 203,
+            "annotated_per_class": [
+              57,
+              50,
+              41,
+              50,
+              4,
+              4,
+              20,
+              5
+            ],
+            "counted_per_class": [
+              69,
+              25,
+              27,
+              51,
+              0,
+              0,
+              27,
+              4
+            ],
+            "breakdown": {
+              "annotated": 231,
+              "counted": 203,
+              "broken_tracks": 49,
+              "tracks_on_nothing": 7,
+              "objects_missed": 84
+            }
+          },
+          {
+            "scene": "0019-0226",
+            "annotated": 193,
+            "counted": 160,
+            "annotated_per_class": [
+              40,
+              67,
+              20,
+              39,
+              1,
+              4,
+              22,
+              0
+            ],
+            "counted_per_class": [
+              41,
+              39,
+              17,
+              33,
+              0,
+              2,
+              28,
+              0
+            ],
+            "breakdown": {
+              "annotated": 193,
+              "counted": 160,
+              "broken_tracks": 23,
+              "tracks_on_nothing": 7,
+              "objects_missed": 63
+            }
+          },
+          {
+            "scene": "0019-2226",
+            "annotated": 241,
+            "counted": 170,
+            "annotated_per_class": [
+              42,
+              57,
+              34,
+              70,
+              6,
+              1,
+              28,
+              3
+            ],
+            "counted_per_class": [
+              36,
+              48,
+              14,
+              48,
+              0,
+              1,
+              19,
+              4
+            ],
+            "breakdown": {
+              "annotated": 241,
+              "counted": 170,
+              "broken_tracks": 22,
+              "tracks_on_nothing": 11,
+              "objects_missed": 104
+            }
+          }
+        ]
+      },
+      "best_belt": {
+        "setting": {
+          "agnostic_iou": 0.7,
+          "motion": "belt",
+          "max_age": 5,
+          "iou_match": 0.1,
+          "min_hits": 2
+        },
+        "annotated": 839,
+        "counted": 713,
+        "annotated_per_class": [
+          178,
+          217,
+          120,
+          204,
+          16,
+          14,
+          81,
+          9
+        ],
+        "counted_per_class": [
+          177,
+          146,
+          92,
+          201,
+          1,
+          7,
+          80,
+          9
+        ],
+        "broken_tracks": 22,
+        "tracks_on_nothing": 64,
+        "objects_missed": 212,
+        "uncancelled": 298,
+        "scenes": [
+          {
+            "scene": "0008-1805",
+            "annotated": 174,
+            "counted": 161,
+            "annotated_per_class": [
+              39,
+              43,
+              25,
+              45,
+              5,
+              5,
+              11,
+              1
+            ],
+            "counted_per_class": [
+              40,
+              33,
+              18,
+              48,
+              1,
+              2,
+              18,
+              1
+            ],
+            "breakdown": {
+              "annotated": 174,
+              "counted": 161,
+              "broken_tracks": 4,
+              "tracks_on_nothing": 12,
+              "objects_missed": 29
+            }
+          },
+          {
+            "scene": "0008-2405",
+            "annotated": 231,
+            "counted": 188,
+            "annotated_per_class": [
+              57,
+              50,
+              41,
+              50,
+              4,
+              4,
+              20,
+              5
+            ],
+            "counted_per_class": [
+              54,
+              27,
+              32,
+              56,
+              0,
+              0,
+              15,
+              4
+            ],
+            "breakdown": {
+              "annotated": 231,
+              "counted": 188,
+              "broken_tracks": 7,
+              "tracks_on_nothing": 17,
+              "objects_missed": 67
+            }
+          },
+          {
+            "scene": "0019-0226",
+            "annotated": 193,
+            "counted": 174,
+            "annotated_per_class": [
+              40,
+              67,
+              20,
+              39,
+              1,
+              4,
+              22,
+              0
+            ],
+            "counted_per_class": [
+              46,
+              44,
+              24,
+              34,
+              0,
+              4,
+              22,
+              0
+            ],
+            "breakdown": {
+              "annotated": 193,
+              "counted": 174,
+              "broken_tracks": 7,
+              "tracks_on_nothing": 13,
+              "objects_missed": 39
+            }
+          },
+          {
+            "scene": "0019-2226",
+            "annotated": 241,
+            "counted": 190,
+            "annotated_per_class": [
+              42,
+              57,
+              34,
+              70,
+              6,
+              1,
+              28,
+              3
+            ],
+            "counted_per_class": [
+              37,
+              42,
+              18,
+              63,
+              0,
+              1,
+              25,
+              4
+            ],
+            "breakdown": {
+              "annotated": 241,
+              "counted": 190,
+              "broken_tracks": 4,
+              "tracks_on_nothing": 22,
+              "objects_missed": 77
+            }
           }
         ]
       }
@@ -1690,93 +2718,93 @@
     "seeds": 3,
     "chosen_seed": 20261112,
     "adopted": true,
-    "decision": "The LSTM trained on detector features is used: validation purity error 7.34 points against 10.48 for the annotation-trained LSTM on the same features.",
+    "decision": "The LSTM trained on detector features is used: validation purity error 7.31 points against 8.76 for the annotation-trained LSTM on the same features.",
     "runs": [
       {
         "seed": 20261112,
         "best": {
-          "val_composition_mae": 5.399260297417641,
-          "val_loss": 2.1479978561401367,
+          "val_composition_mae": 5.518445745110512,
+          "val_loss": 2.1372921466827393,
           "epoch": 2
         },
         "epochs_run": 17,
-        "seconds": 8.1,
+        "seconds": 8.2,
         "parameters": 56905,
         "val": {
-          "composition_mae_points": 5.399259781737744,
-          "purity_mae_points": 7.339044087135329,
-          "purity_rmse_points": 9.063667752279285,
-          "purity_bias_points": -2.3795298224363397,
+          "composition_mae_points": 5.5184460172360925,
+          "purity_mae_points": 7.309400772814786,
+          "purity_rmse_points": 9.242454156111457,
+          "purity_bias_points": -3.728347803589063,
           "alerts_due": 80,
-          "alerts_raised": 14,
-          "alert_precision": 0.0,
-          "alert_recall": 0.0,
-          "alert_f1": 0.0,
+          "alerts_raised": 106,
+          "alert_precision": 0.16037735849056603,
+          "alert_recall": 0.2125,
+          "alert_f1": 0.1827956989247312,
           "windows": 624
         }
       },
       {
         "seed": 20261113,
         "best": {
-          "val_composition_mae": 5.479186773300171,
-          "val_loss": 2.166361093521118,
-          "epoch": 4
+          "val_composition_mae": 5.850899592041969,
+          "val_loss": 2.600464105606079,
+          "epoch": 9
         },
-        "epochs_run": 19,
-        "seconds": 9.1,
+        "epochs_run": 24,
+        "seconds": 11.4,
         "parameters": 56905,
         "val": {
-          "composition_mae_points": 5.479186094877075,
-          "purity_mae_points": 7.61562226984855,
-          "purity_rmse_points": 9.611236432294744,
-          "purity_bias_points": -3.142330669315041,
+          "composition_mae_points": 5.850899864129298,
+          "purity_mae_points": 9.720825437296329,
+          "purity_rmse_points": 12.756822476489393,
+          "purity_bias_points": -5.5646670916742185,
           "alerts_due": 80,
-          "alerts_raised": 89,
-          "alert_precision": 0.21348314606741572,
-          "alert_recall": 0.2375,
-          "alert_f1": 0.22485207100591714,
+          "alerts_raised": 174,
+          "alert_precision": 0.1896551724137931,
+          "alert_recall": 0.4125,
+          "alert_f1": 0.2598425196850394,
           "windows": 624
         }
       },
       {
         "seed": 20261114,
         "best": {
-          "val_composition_mae": 5.449254810810089,
-          "val_loss": 2.4961912631988525,
-          "epoch": 7
+          "val_composition_mae": 5.519392713904381,
+          "val_loss": 2.462505340576172,
+          "epoch": 10
         },
-        "epochs_run": 22,
-        "seconds": 10.2,
+        "epochs_run": 25,
+        "seconds": 12.1,
         "parameters": 56905,
         "val": {
-          "composition_mae_points": 5.449254352656039,
-          "purity_mae_points": 8.709887768497312,
-          "purity_rmse_points": 10.800447488016632,
-          "purity_bias_points": -3.087926167304364,
+          "composition_mae_points": 5.51939299977615,
+          "purity_mae_points": 8.614813428386263,
+          "purity_rmse_points": 11.139978492669357,
+          "purity_bias_points": -4.301667542927301,
           "alerts_due": 80,
-          "alerts_raised": 130,
-          "alert_precision": 0.09230769230769231,
-          "alert_recall": 0.15,
-          "alert_f1": 0.1142857142857143,
+          "alerts_raised": 155,
+          "alert_precision": 0.1935483870967742,
+          "alert_recall": 0.375,
+          "alert_f1": 0.25531914893617014,
           "windows": 624
         }
       }
     ],
     "detection_f1": {
       "train": {
-        "precision": 0.9417615042058387,
-        "recall": 0.9530637111715712,
-        "f1": 0.9473789001252686
+        "precision": 0.9946688691995795,
+        "recall": 0.8844452604696967,
+        "f1": 0.9363243596653208
       },
       "val": {
-        "precision": 0.5978104945262364,
-        "recall": 0.6060466896287792,
-        "f1": 0.6019004180919802
+        "precision": 0.7281133661582803,
+        "recall": 0.46406429391504017,
+        "f1": 0.5668474195961106
       },
       "test": {
-        "precision": 0.5668436293436293,
-        "recall": 0.5584878744650499,
-        "f1": 0.562634730538922
+        "precision": 0.7235387045813586,
+        "recall": 0.43556823585354254,
+        "f1": 0.5437815375482339
       }
     },
     "rows": [
@@ -1812,27 +2840,27 @@
         "features": "detections",
         "model": "LSTM trained on annotations",
         "val": {
-          "composition_mae_points": 5.65612158441648,
-          "purity_mae_points": 10.483712189680622,
-          "purity_rmse_points": 12.754642892706936,
-          "purity_bias_points": -0.02246673156435555,
+          "composition_mae_points": 5.534668787461547,
+          "purity_mae_points": 8.760852623857444,
+          "purity_rmse_points": 11.211098828845978,
+          "purity_bias_points": -2.8545364519402687,
           "alerts_due": 80,
-          "alerts_raised": 119,
-          "alert_precision": 0.06722689075630252,
-          "alert_recall": 0.1,
-          "alert_f1": 0.08040201005025126,
+          "alerts_raised": 143,
+          "alert_precision": 0.18181818181818182,
+          "alert_recall": 0.325,
+          "alert_f1": 0.23318385650224216,
           "windows": 624
         },
         "test": {
-          "composition_mae_points": 6.228175567415519,
-          "purity_mae_points": 10.912945820431286,
-          "purity_rmse_points": 13.19018356455459,
-          "purity_bias_points": 5.6820413452961125,
+          "composition_mae_points": 5.610640390525979,
+          "purity_mae_points": 9.055614852718746,
+          "purity_rmse_points": 11.318672858447151,
+          "purity_bias_points": 2.0579130577656977,
           "alerts_due": 140,
-          "alerts_raised": 84,
-          "alert_precision": 0.27380952380952384,
-          "alert_recall": 0.16428571428571428,
-          "alert_f1": 0.20535714285714288,
+          "alerts_raised": 110,
+          "alert_precision": 0.4818181818181818,
+          "alert_recall": 0.37857142857142856,
+          "alert_f1": 0.424,
           "windows": 620
         }
       },
@@ -1840,27 +2868,27 @@
         "features": "detections",
         "model": "LSTM trained on detections",
         "val": {
-          "composition_mae_points": 5.399259781737744,
-          "purity_mae_points": 7.339044087135329,
-          "purity_rmse_points": 9.063667752279285,
-          "purity_bias_points": -2.3795298224363397,
+          "composition_mae_points": 5.5184460172360925,
+          "purity_mae_points": 7.309400772814786,
+          "purity_rmse_points": 9.242454156111457,
+          "purity_bias_points": -3.728347803589063,
           "alerts_due": 80,
-          "alerts_raised": 14,
-          "alert_precision": 0.0,
-          "alert_recall": 0.0,
-          "alert_f1": 0.0,
+          "alerts_raised": 106,
+          "alert_precision": 0.16037735849056603,
+          "alert_recall": 0.2125,
+          "alert_f1": 0.1827956989247312,
           "windows": 624
         },
         "test": {
-          "composition_mae_points": 5.40532482969217,
-          "purity_mae_points": 7.831317717652673,
-          "purity_rmse_points": 9.730321445264103,
-          "purity_bias_points": 3.277664332977811,
+          "composition_mae_points": 5.251607069331872,
+          "purity_mae_points": 7.116341388921335,
+          "purity_rmse_points": 8.773466448433732,
+          "purity_bias_points": 2.1509180273527666,
           "alerts_due": 140,
-          "alerts_raised": 3,
-          "alert_precision": 0.0,
-          "alert_recall": 0.0,
-          "alert_f1": 0.0,
+          "alerts_raised": 50,
+          "alert_precision": 0.54,
+          "alert_recall": 0.19285714285714287,
+          "alert_f1": 0.28421052631578947,
           "windows": 620
         }
       },
@@ -1868,27 +2896,27 @@
         "features": "detections",
         "model": "persistence",
         "val": {
-          "composition_mae_points": 5.853148305447149,
-          "purity_mae_points": 8.998830119114631,
-          "purity_rmse_points": 10.974192044176107,
-          "purity_bias_points": -2.033762117514561,
+          "composition_mae_points": 6.6569611723445705,
+          "purity_mae_points": 10.03846001894838,
+          "purity_rmse_points": 12.349878453708829,
+          "purity_bias_points": -5.620656709666871,
           "alerts_due": 80,
-          "alerts_raised": 80,
-          "alert_precision": 0.075,
-          "alert_recall": 0.075,
-          "alert_f1": 0.075,
+          "alerts_raised": 185,
+          "alert_precision": 0.0918918918918919,
+          "alert_recall": 0.2125,
+          "alert_f1": 0.12830188679245286,
           "windows": 624
         },
         "test": {
-          "composition_mae_points": 5.729389238463983,
-          "purity_mae_points": 7.826037708974813,
-          "purity_rmse_points": 9.838539945151222,
-          "purity_bias_points": 3.31317290201724,
+          "composition_mae_points": 6.334272349361915,
+          "purity_mae_points": 8.26541022724823,
+          "purity_rmse_points": 10.234785777005643,
+          "purity_bias_points": -1.521511455205431,
           "alerts_due": 140,
-          "alerts_raised": 66,
-          "alert_precision": 0.4090909090909091,
-          "alert_recall": 0.19285714285714287,
-          "alert_f1": 0.2621359223300971,
+          "alerts_raised": 209,
+          "alert_precision": 0.32057416267942584,
+          "alert_recall": 0.4785714285714286,
+          "alert_f1": 0.38395415472779365,
           "windows": 620
         }
       }
@@ -1897,25 +2925,25 @@
   "selected": {
     "detector_run": "wasteyolo_r18",
     "thresholds": [
-      0.55,
-      0.15,
-      0.2,
-      0.65,
-      0.05,
-      0.05,
-      0.35,
-      0.4
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7,
+      0.7
     ],
-    "threshold_source": "per class",
+    "threshold_source": "single",
     "tracker": {
       "agnostic_iou": 0.7,
-      "motion": true,
-      "max_age": 2,
-      "iou_match": 0.3,
-      "min_hits": 3
+      "motion": "belt",
+      "max_age": 5,
+      "iou_match": 0.1,
+      "min_hits": 2
     },
     "forecaster_dir": "models/lstm_det",
-    "chosen_by": "validation scenes only, rules in configs/qc.yaml (experiment log Q-01)"
+    "chosen_by": "validation scenes only, rules in configs/qc.yaml (experiment log Q-01, Q-02); single threshold by the student's decision (Q-02)"
   },
-  "seconds": 167.2
+  "seconds": 144.2
 }

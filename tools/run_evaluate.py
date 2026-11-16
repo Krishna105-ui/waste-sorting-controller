@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO))
 from wsc.app.pipeline import Forecaster, Pipeline  # noqa: E402
 from wsc.core import read_json, write_json  # noqa: E402
 from wsc.data.stream import composition, forecast_scores, load_scenes  # noqa: E402
+from wsc.quality_control.tracker import motion_text  # noqa: E402
 
 PROCESSED = REPO / "data" / "processed" / "sortwaste"
 
@@ -90,10 +91,11 @@ def write_report(path, R, smoke):
             f"with the settings the stage \"qc\" chose on validation (`models/qc/selected.json`): " + (
                 f"score thresholds per class {', '.join(f'{n} {t:g}' for n, t in zip(names, R['thresholds']))}"
                 if R["qc"]["threshold_source"] == "per class" else
-                f"the single score threshold {R['thresholds'][0]:g} of the stage \"detect\" (kept by the stage \"qc\")")
+                f"the single score threshold {R['thresholds'][0]:g} of the stage \"detect\" (kept by the stage \"qc\""
+                + (", the student's decision, experiment log Q-02)" if "student" in R["qc"].get("chosen_by", "") else ")"))
             + "; tracker "
             f"{'dropping boxes that overlap a higher-scoring box of another class by IoU > ' + str(R['qc']['tracker']['agnostic_iou']) if R['qc']['tracker']['agnostic_iou'] is not None else 'keeping cross-class duplicates'}, "
-            f"motion {'on' if R['qc']['tracker']['motion'] else 'off'}, max_age {R['qc']['tracker']['max_age']}, "
+            f"motion {motion_text(R['qc']['tracker']['motion'])}, max_age {R['qc']['tracker']['max_age']}, "
             f"iou_match {R['qc']['tracker']['iou_match']}, min_hits {R['qc']['tracker']['min_hits']}; forecaster "
             f"`{R['qc']['forecaster_dir']}`" if R.get("qc") else
             f"score threshold {R['thresholds'][0]:g} (chosen on validation by the stage \"detect\"), default IoU tracker, "

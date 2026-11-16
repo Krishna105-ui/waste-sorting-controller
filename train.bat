@@ -158,7 +158,7 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 exit /b %ERRORLEVEL%
 
 :stage_qc
-rem quality-control settings chosen on validation: per-class thresholds, tracker, LSTM on detections -^> reports\qc\
+rem quality-control settings chosen on validation: thresholds, belt-motion tracker, LSTM on detections -^> reports\qc\
 %WSC_PYTHON% "tools\run_qc.py"
 exit /b %ERRORLEVEL%
 
@@ -246,8 +246,8 @@ echo                    ~2.5 hours (145 min measured), resumable -^> reports\cla
 echo     detect         GPU: WasteYOLO-R18 and RetinaNet-R18, quality control, ~4.5 hours -^> reports\detect\
 echo     segment        GPU: multi-task WasteYOLO-R18 on ZeroWaste-f, ~2.5 hours -^> reports\segment\
 echo     lstm           CPU: stream monitor (LSTM, tanh RNN, baselines), ~2 min -^> reports\lstm\
-echo     qc             quality-control settings chosen on validation (thresholds per class, tracker,
-echo                    LSTM on detector features), ~5 min -^> reports\qc\, models\qc\
+echo     qc             quality-control settings chosen on validation (thresholds, belt-motion tracker,
+echo                    LSTM on detector features), ~3 min -^> reports\qc\, models\qc\
 echo     vae            GPU: conditional VAE and the rare-class study, ~30 min -^> reports\vae\
 echo     evaluate       the whole chain on the test scenes: speed, counting, ~15 min -^> reports\benchmarks\
 echo     robustness     GPU: corruptions, another plant, error analysis, ~10 min -^> reports\robustness\

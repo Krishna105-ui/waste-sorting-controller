@@ -354,7 +354,7 @@ flowchart LR
 | `wsc.models` | PyTorch | WasteCNN, ResNet-18, GoogLeNet, WasteYOLO (backbone, neck, heads), RetinaNet, RNN/LSTM, VAE |
 | `wsc.train` | PyTorch | training loop, autocast and gradient scaler, schedules, EMA, checkpoints, early stopping |
 | `wsc.evaluation` | NumPy, PyTorch | classification metrics, COCO-style box and mask AP, mIoU, Dice, forecast metrics, benchmarks |
-| `wsc.quality_control` | NumPy | stream taxonomy, IoU tracker, count and area purity, contamination alerts |
+| `wsc.quality_control` | NumPy | stream taxonomy, IoU tracker (with belt-motion compensation, Q-02), count and area purity, contamination alerts |
 | `wsc.app` | everything | `image`, `video`, `camera`, `demo` modes (`python -m wsc.app`), started by `run.bat`; the processing chain in `pipeline.py` |
 | `tools/` | | one entry script per pipeline stage (`run_<stage>.py`) plus one figure script per stage (`plot_<stage>.py`), each driven by a YAML config |
 | `tests/` | | `unittest` modules, run by `test.bat` |
@@ -370,7 +370,7 @@ As built (2026-11-14), every package of the table exists:
 | `wsc.models` | `classifiers` (WasteCNN, ResNet-18, GoogLeNet, ImageNet weight import), `convolution` (fixed 2D/3D kernels), `boxes` (IoU, complete IoU, greedy NMS: torchvision is not used), `detection` (WasteYOLO-R18 with optional mask and semantic heads, RetinaNet-R18, anchors, decoding), `sequence` (LSTM / tanh RNN forecaster and the gate equations by hand), `vae` |
 | `wsc.train` | `device` (memory cap), `classifier`, `detection_losses` (task-aligned assignment, CIoU, distribution focal loss, focal loss, mask and semantic losses), `detector`, `segmenter`, `sequence` |
 | `wsc.evaluation` | `classification` (metrics, bootstrap over objects, paired bootstrap), `detection` (COCO-style AP, also from mask IoUs), `segmentation` (confusion, IoU, Dice, mask IoU, area purity) |
-| `wsc.quality_control` | `purity` (stream membership, count purity per window, alert rule, comparison), `tracker` (IoU tracker) |
+| `wsc.quality_control` | `purity` (stream membership, count purity per window, alert rule, comparison), `filtering` (score thresholds, cross-class duplicates), `tracker` (IoU tracker; the expected position of a track is its last box, its box moved by its own velocity, or its box moved by the belt's shift, one shift per frame estimated from the boxes of two frames, Q-02) |
 | `wsc.app` | `pipeline` (detector, forecaster, stream monitor, drawing), `__main__` (modes, Tkinter live view) |
 
 One design point changed while building: the live window of the application uses Tkinter from the

@@ -742,3 +742,79 @@ By the rules, all three changes were adopted; the test scenes show what each one
 thresholds (better purity estimate) or return to the single threshold (all due alerts raised);
 a tracker that compensates the belt's motion (one shift per frame for all objects, estimated from
 the frame) instead of per-track IoU, which the diagnosis points to.
+
+---
+
+## Q-02: the student's two decisions on Q-01, and a tracker that follows the belt (planned 2026-11-16)
+
+**Decisions** (the student, 2026-11-16, on the two open items of Q-01).
+- Thresholds: the application returns to the single score threshold 0.7 of the stage `detect`. Why:
+  raising due alerts is the controller's purpose (the reasoning of C-04), and the per-class
+  thresholds raise fewer of them already on validation (1 of 3 due, against 3 of 3); the test
+  alerts are not needed for the decision. The per-class thresholds are still computed and reported
+  (`configs/qc.yaml`, `thresholds.use: single`).
+- (e) Build a tracker that compensates the belt's motion, chosen on validation like (a).
+**Design check before the code** (annotations of train and val only, scratchpad script): between
+consecutive frames, the median displacement of the annotated objects is 60 px per frame to the left
+on every scene (spread of the per-frame shift about 2 px); after removing each frame's median shift,
+an object's own displacement is 4% of its size at the median (20% at the 90th percentile). One shift
+per frame describes the motion; the per-track IoU of Q-01 was chasing a 60 px jump on objects of
+about 90 px.
+**Setup** (fixed before the run; `configs/qc.yaml`, `tools/run_qc.py`, `wsc/quality_control/tracker.py`).
+- Tracker option `motion: belt`. Per frame, one shift for all objects, from the boxes of the
+  previous frame and this one (after the thresholds and the duplicate rule): every pair of a
+  previous and a current box proposes its centre displacement; a proposal scores the summed IoU of
+  the previous boxes moved by it with their best current box, counting overlaps of at least 0.5;
+  the best proposal is refined to the median displacement of the boxes it matched. With fewer than
+  2 boxes matched, the frame keeps the last shift (zero at the start). A track is expected at its
+  last box moved by the shifts since then; matching is the greedy IoU of before. The constants
+  (overlap 0.5, 2 boxes) are fixed, not tuned.
+- Grid: motion off / per track / belt, with the 16 settings of Q-01 for each (72 combinations).
+- Rule, changed from Q-01: the lowest validation sum of broken tracks + tracks on nothing + missed
+  objects (count errors that cannot cancel), ties to the fewest changes from the default. Why: in
+  Q-01 the chosen setting reached its low count error by cancellation (318 + 44 extra against 391
+  missed, on validation). Both trackers are judged by this rule; the total count error is reported.
+- Forecaster: the Q-01 rule, retrained on features from the single threshold and the new tracker.
+- The stage reports the shift fit on validation and the belt tracker on the annotated boxes (the
+  control of Q-01: 2,269 counted for 866 objects). Then `evaluate` is run again.
+- The Q-01 outputs (`reports/qc/`, `models/qc/selected.json`) are in commit `008252f`.
+**Smoke run** (2 scenes per split, 18:00): every part ran; on the annotated boxes of 2 validation
+scenes the belt tracker counted 414 objects for 413 (the default IoU tracker 1,169).
+**Result** (run 2026-11-16, 18:00 to 18:03, then `evaluate` to 18:04; `reports/qc/`, `reports/benchmarks/`;
+251 tests pass, none skipped).
+
+| | Q-01 (test) | Q-02 (test) |
+|---|---|---|
+| thresholds | per class | single 0.7 (the student's decision) |
+| window purity error (points) | 3.96 | 4.99 |
+| contamination alerts (4 due) | 1 found, 1 false | **4 found**, 6 false |
+| tracker | IoU, motion per track, min_hits 3 | **belt shift**, duplicates dropped above IoU 0.7, max_age 5, iou_match 0.1, min_hits 2 |
+| objects counted (839 annotated) | 699 (-17%) | 713 (-15%) |
+| broken tracks / tracks on nothing / missed | not measured on test | 22 / 64 / 212 |
+| unique-object purity, mean gap to annotated (rounded per-scene percentages, as in Q-01) | 4.3 points | 2.0 points |
+| `metal` counted (16 annotated) | 0 | 1 |
+| forecast purity error on detections: LSTM trained on detections / persistence | 7.83 / 7.83 | **7.12** / 8.27 |
+| end-to-end speed, best of fp16 / fp32 on the GPU | 50.3 frames/s | 44.2 frames/s |
+
+**Reading.**
+- The belt model holds: on validation the shift estimated from the detections alone is within
+  10 px of the annotations' shift in every frame (median error 1.3 px; no frame fell back to the
+  last shift). On the annotated boxes the belt tracker counts 867 objects for 866 (9 broken tracks,
+  8 missed), against 2,269 for the default IoU tracker: tracking is no longer the problem.
+- Validation, best setting of each motion option by the new rule (errors that cannot cancel): off
+  660, per track 464, belt 284 (16 broken tracks, 70 on nothing, 198 missed). The test scenes rank
+  them the same way (628, 457, 298). On test the remaining error is mostly missed objects (212),
+  which is the detector's recall at the threshold 0.7, not the tracker.
+- Per class on test the belt tracker counts pet 177 of 178, ecal 201 of 204, mixed_plastic_rigid 80
+  of 81 and pet_oleo 9 of 9; the shortfalls are the classes the detector finds poorly at 0.7: pead
+  146 of 217, mixed_plastic_soft 92 of 120, cardboard 7 of 14, metal 1 of 16. Metal is now a
+  detection problem: at 0.7 the detector's validation recall for metal is 0.09. The per-class
+  thresholds would raise it (metal threshold 0.05, recall 0.31) but cost the due alerts, which is
+  the trade the student decided.
+- The forecaster retrained on the new features beats persistence on the purity error (7.12 against
+  8.27 on test; 7.31 against 10.04 on validation), but its alert F1 on test is lower (0.28 against
+  0.38).
+- Speed: the tracker and monitor take 1.3 to 1.8 ms per frame (0.9 to 1.3 before, Q-01). The
+  detector did not change, yet its median time moved from 14.4 to 15.0 ms (GPU fp32), 17.6 to
+  21.2 ms (GPU fp16) and 126.9 to 118.7 ms (CPU): run-to-run variation on the laptop, which is
+  most of the drop in frames per second. Both targets are still met (44.2 frames/s, 110 MiB).

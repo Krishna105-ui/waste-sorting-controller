@@ -68,6 +68,7 @@ def compare(pred_purity, true_purity, alert_share):
             "mae_points": float(err.mean()) if err.size else float("nan"),
             "max_error_points": float(err.max()) if err.size else float("nan"),
             "bias_points": float(100.0 * np.mean(pred_purity[ok] - true_purity[ok])) if ok.any() else float("nan"),
-            "true_alerts": int(true_alert.sum()), "raised_alerts": int(pred_alert.sum()),
+            "true_alerts": int(true_alert.sum()), "raised_alerts": int(pred_alert.sum()), "alerts_found": tp,
+            "false_alerts": fp,
             "alert_precision": tp / (tp + fp) if tp + fp else float("nan"),
             "alert_recall": tp / (tp + fn) if tp + fn else float("nan")}
