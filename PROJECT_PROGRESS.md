@@ -348,7 +348,7 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 | 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; each model documented in its report; model card in week 8 |
-| 18 | Technical report | partially implemented: `docs/REPORT.md`, chapter plan mapped to the rubric; chapters 1 (problem, stakeholders, acceptance tests with measured values), 2 (data and governance), 3 (fundamentals and tensor mathematics), 4 (optimization, learning rules, controlled experiments), 5 (classification, convolution, detection, segmentation), 6 (LSTM monitor, conditional VAE, rare-class study), 7 (quality controller and application), 8 (whole-system evaluation), 9 (robustness and error analysis) and 10 (responsible use) written 2026-11-16; chapters 11 to 13 and the summary to come |
+| 18 | Technical report | **completed** as a complete draft (2026-11-16), awaiting the student's review: `docs/REPORT.md`, a summary and 13 chapters mapped to the compendium's rubric, every number traced to a stage report or experiment-log entry |
 | 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
 | 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
 | 21 | Demonstration instructions | partially implemented: `README.md` section "The application"; demo plan in week 8 |
@@ -363,7 +363,7 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 | Day | Work |
 |---|---|
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
-| 18 Nov | chapters 9 to 13 and the summary; model card; user guide |
+| 18 Nov | chapters 9 to 13 and the summary (done on the 16th); model card; user guide |
 | 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content |
 | 20 Nov | contribution record (needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit |
 | 21 Nov | submission |

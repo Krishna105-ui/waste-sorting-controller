@@ -2,17 +2,66 @@
 
 Project 07 of the Deep Learning project compendium (CSAI3027P), circular-economy domain.
 
-Author: *[student name and roll number]* · Status: **draft, written chapter by chapter in week 8**
-(started 2026-11-16) · Repository state described: commit `389f0bb` and later.
+Author: *[student name and roll number]* · Individual project · Submitted 2026-11-21 · Status:
+**complete draft of 2026-11-16, for the author's review** · Repository state described: commit
+`f2b881a` and later.
 
 Every number in this report is copied from a file a pipeline stage wrote; the file or the
 experiment-log entry (`docs/EXPERIMENT_LOG.md`, IDs such as D-01) is named next to it. Model
 choices were made on validation data; the test split was scored once, afterwards.
 
+## Summary
+
+**What was built.** A quality controller for a waste-sorting belt. One camera above the belt; for every
+frame the system finds each object and names its apparent material, counts each object once as the
+belt carries it past, reports the count purity of a chosen target stream over the last 5 seconds,
+raises a contamination alert when contaminants pass 35% of the objects, and forecasts the next 2
+seconds. It is written in Python (PyTorch for the deep models, NumPy for the from-scratch
+fundamentals; a deviation from the compendium's C, C++ or Java, section 1.6), trained and run on one
+laptop with a 4 GB GPU, and operated entirely through batch files.
+
+**Data.** SortWaste (two videos of a Portuguese sorting plant, 8 material classes, objects followed by
+track ids) and ZeroWaste-f (a second plant, with polygon masks). An audit before any modelling found
+that SortWaste's official splits shared 140 objects; the 115 training frames that showed them were
+removed (chapter 2).
+
+**Models** (all defined, trained and evaluated by the project's own code):
+
+| Component | Result on the test split |
+|---|---|
+| From-scratch MLP, backpropagation, optimizers, SVD, learning rules (NumPy) | gradients agree with finite differences to 2.1e-10 over 17,096 parameters; baseline macro-F1 0.252 |
+| Material classification, 4 CNNs | GoogLeNet fine-tuned from ImageNet **0.655** macro-F1 (+0.404 over the baseline); transfer learning worth +0.137 |
+| Detection, YOLO-style against RetinaNet, both on ResNet-18 | WasteYOLO-R18 **0.455** mAP@0.5 (target 0.45), RetinaNet-R18 0.438 |
+| Instance and semantic segmentation (multi-task network) | mask mAP@0.5 0.418, mIoU 0.367 |
+| Stream monitor (LSTM against tanh RNN and baselines) | both learned models beat persistence; on detector output the LSTM's purity error is 7.12 points against 8.27 |
+| Conditional VAE for the rare classes | samples recognised only at chance; a control showed they add nothing to the classifier |
+
+**The whole system.** 44.2 frames per second on the laptop GPU (the camera gives 5) in 110 MiB of GPU
+memory; purity error 4.99 points per 5 s window (target 8); every due contamination alert raised (4
+of 4) but about 2.6 false alerts per minute of footage. A tracker that estimates the belt's shift
+from the boxes, built after the first tracker was found to lose objects that move 60 px per frame,
+counts 867 of 866 annotated objects and 713 of 839 test objects from detections. Metal, a key
+contaminant, is counted once in 16: the detector misses it or takes it for a carton.
+
+**Robustness.** Blur is the largest risk (mAP 0.455 to 0.179 at sigma 3); on another plant the
+detector does not transfer (coarse mAP 0.323 to 0.057).
+
+**Recommendation** (chapter 11). **No-go** for autonomous use: grading or pricing bales, stopping a
+line, reporting purity to a buyer. **Go** for a supervised pilot at one plant, as an aid that tells an
+operator when to take a manual sample, after retraining on that plant's own footage and with alerts
+checked against human-labelled contamination events.
+
+**How the evidence was produced.** Every model and setting was chosen on validation data, under a
+decision rule written down before its run; the test split was scored once, afterwards. 255 tests,
+run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
+the stored numbers. Results that did not hold, and first claims that had to be corrected, are
+reported with the rest.
+
 ## Contents
 
 | Chapter | Rubric criterion (weight) | Requirements (`REQUIREMENTS_TRACEABILITY.md`) | State |
 |---|---|---|---|
+| Summary | all | | written |
 | 1. Problem, stakeholders and acceptance tests | problem framing and dataset governance (10%) | P1 | written |
 | 2. Data and its governance | problem framing and dataset governance (10%) | P2, CT8a-e | written |
 | 3. Neural-network fundamentals and tensor mathematics | fundamentals and tensor mathematics (20%) | CT1, CT2, U1, U2 | written |
@@ -23,10 +72,9 @@ choices were made on validation data; the test split was scored once, afterwards
 | 8. Evaluation of the whole system | software engineering, testing, performance, usability (10%) | P10a, CT9g | written |
 | 9. Robustness and error analysis | report, reproducibility, responsible use (10%) | P10b, CT8f | written |
 | 10. Responsible use and limits | report, reproducibility, responsible use (10%) | P10c | written |
-| 11. Deployment recommendation (go / no-go) | industry readiness (acceptance criterion) | MA4 | to be written |
-| 12. Alternatives not built: GANs, transformers, C/C++ libraries | breadth (Unit V) | U5.3, U5.4 | to be written |
-| 13. Engineering and reproducibility | software engineering; reproducibility | CT9a-d, CT9f, S1-S4 | to be written |
-| Summary | | | written last |
+| 11. Deployment recommendation (go / no-go) | industry readiness (acceptance criterion) | MA4 | written |
+| 12. Alternatives not built: GANs, transformers, C/C++ libraries | breadth (Unit V) | U5.3, U5.4 | written |
+| 13. Engineering and reproducibility | software engineering; reproducibility | CT9a-d, CT9f, S1-S4 | written |
 
 ---
 
@@ -1124,3 +1172,211 @@ Before the controller informs any decision at a real plant:
 4. Keep a person in the loop for every alert; record alerts and what was found.
 5. Watch for drift: the share of frames in alert and the objects per minute, compared week by week.
 6. Never report count purity as mass purity.
+
+---
+
+## 11. Deployment recommendation
+
+The compendium's acceptance criterion for industry readiness: latency, memory, errors, risks and a
+deployment plan, leading to an evidence-based go / no-go recommendation.
+
+### 11.1 The evidence
+
+| Area | Evidence | Verdict on its own |
+|---|---|---|
+| Latency | whole chain 44.2 frames per second on the laptop GPU (99th percentile 34.0 ms per frame), 8.1 on its CPU; the camera delivers 5 | **ready**: nine times the needed rate on the GPU; even the CPU keeps up, with a small margin |
+| Memory | 110 MiB of GPU memory at inference; weights 56.9 MiB | **ready**: runs on any recent GPU, or on the CPU |
+| Finding objects | detection mAP@0.5 0.455 on the plant it was trained on (target 0.45; published larger models 0.57 to 0.59) | **adequate** for the frequent classes (`pet` 0.764, `ecal` 0.660) |
+| Purity reading | 4.99 points of error per 5 s window (target 8) | **adequate** as an indicator, read 3.2 points low on average |
+| Contamination alerts | every due alert raised on validation (3 of 3) and test (4 of 4); about 2.6 false alerts per minute of footage | **not ready** to act on alone: more than half the alerts are false |
+| Rare contaminants | metal: 1 of 16 test objects counted; cardboard: 7 of 14 | **not ready**: a stream contaminated by metal alone would pass unnoticed |
+| Other plants | coarse mAP 0.057 on a second plant (0.323 on its own) | **not transferable** without new data |
+| Image quality | mAP 0.179 at blur sigma 3 | **depends on** lens care and fixed exposure |
+| Licences | trained on data without a stated licence (SortWaste) and on non-commercial data (ZeroWaste-f) | **coursework only**: commercial use needs the plant's own data or the authors' permission |
+| Evidence base | two videos of one plant; 4 test scenes of 40 s | **narrow**: enough to show the method, not to promise performance |
+
+### 11.2 Recommendation
+
+**No-go** for autonomous use: grading or pricing bales, stopping a line, or reporting purity to a
+buyer. The metal blind spot, the false-alert rate, the single-plant evidence and the licences each
+rule it out on their own.
+
+**Go** for a **supervised pilot** at one plant, as a quality-control aid that tells an operator
+*when* to take a manual sample, under the conditions of section 10.6. The parts that a pilot needs
+are ready: it runs in real time on modest hardware, its purity reading is within its target, it
+raised every due alert in the test footage, and every output is logged for review. What it lacks,
+the plant's own data and human-labelled contamination events, only a pilot can provide.
+
+### 11.3 Deployment plan
+
+| Phase | What happens | Gate to the next phase (to be agreed with the plant before the phase starts) |
+|---|---|---|
+| 0. Data and licences | mount a camera above the plant's belt with fixed exposure and a cleaning routine; record and label footage of that belt in the SortWaste format (boxes and track ids per scene; SortWaste's training split, 20 scenes of 40 s, is the scale this project worked at); agree the data licence | labelled training, validation and test scenes exist and may be used |
+| 1. Retrain and validate | `train.bat` on the plant's data: detector, thresholds, tracker and forecaster chosen on its validation scenes, scored on its test scenes | detection and purity targets of chapter 1 met on the plant's own test footage; metal and cardboard recall measured and accepted |
+| 2. Shadow mode | the system runs next to the existing manual sampling and alerts nobody; people label real contamination events on the same footage | alert recall and false alerts per hour, measured against human labels, accepted by the operators |
+| 3. Supervised alerts | operators see the alerts as prompts to sample; every alert and its outcome is logged | alerts that turn out right, and the operators' trust, reviewed every week; drift checks (section 10.6) stay within agreed limits |
+
+A laptop-class GPU is enough for every phase, training included; inference alone could run on a CPU
+at this frame rate. No phase changes what is reported: count purity stays an indicator, never a mass
+figure.
+
+### 11.4 What would change the verdict
+
+A pilot moves towards a go for wider use if metal and cardboard recall rise to the level of the
+frequent classes, if the alerts hold up against human-labelled events, and if the detector keeps its
+accuracy across more than one belt or season. None of these can be shown with the two datasets used
+here.
+
+---
+
+## 12. Alternatives not built
+
+The compendium's Unit V lists GANs, transformers and C, C++ or Java deep-learning packages. The
+project built a VAE (not a GAN), recurrent networks (not a transformer) and everything in Python; this
+chapter says why, and what the alternatives would have changed.
+
+### 12.1 A GAN instead of the VAE
+
+A GAN trains a generator against a discriminator, with no likelihood and no encoder. Its samples are
+usually sharper than a VAE's, which matters here: the VAE's samples are blurry and were recognised as
+their class only at chance level (section 6.2). The VAE was chosen anyway (`docs/DESIGN.md` 3.8):
+
+- the rare classes have only 192 to 370 training crops each, and adversarial training is prone to
+  instability and to collapsing onto a few modes with so few examples;
+- the VAE's encoder gives a latent space of real crops to visualise, which the compendium asks for;
+  a GAN would need an extra inversion step to place real crops in its latent space;
+- its loss can be monitored epoch by epoch (reconstruction and KL), which made the numerical failure
+  of the first run diagnosable (section 6.2).
+
+The rare-class study (V-02) suggests where the value lies: at equal loss weighting the samples added
+nothing, so a sharper generator would have to produce crops that a classifier recognises before it
+could help. That is a testable next step, not a result.
+
+### 12.2 A transformer instead of the recurrent networks
+
+For the stream monitor, a small transformer encoder over the 30-frame window (self-attention across
+frames) is the obvious alternative. It was not built: the evidence of T-01 points the other way. With
+19 training scenes the one-layer RNN (6,345 parameters) already beat the two-layer LSTM (56,905),
+which overfitted within 7 or 8 epochs; a transformer has more parameters and fewer built-in
+assumptions about order, so on this little data it would be expected to overfit sooner still. A
+transformer was listed as a stretch goal in the requirements matrix (U5.3) and remains one.
+
+For vision, transformer detectors (DETR-style) and vision transformers are known to need much longer
+training and more data than single-stage CNN detectors, and the 4 GB GPU already set the model size
+(chapter 1.4). The compendium's own list of architectures (YOLO, ResNet, GoogLeNet, RetinaNet) is
+covered by the networks of chapter 5.
+
+### 12.3 C, C++ and Java packages against the Python stack used
+
+| Role | Package the compendium names | What this project used | What would change in C++ |
+|---|---|---|---|
+| training and running the deep models | LibTorch (C++), TensorFlow C++, Deeplearning4j or DJL (Java) | PyTorch 2.11 (Python), the same library underneath LibTorch | the same operations through the C++ API; extra code for conveniences the Python API provides directly, such as mixed-precision gradient scaling and loading the published ImageNet weights (`docs/DESIGN.md` section 0) |
+| native arrays for the from-scratch fundamentals | Eigen, xtensor, ND4J | NumPy, with PyTorch banned from those packages by a unit test | explicit loops or Eigen expressions instead of NumPy broadcasting; the gradient checks stay the same |
+| image input and output | OpenCV C++ | OpenCV for Python (headless build) | the same functions |
+| build | CMake, Maven or Gradle | none needed: `requirements.txt` with pinned versions and `setup.bat` | a CMake project and a C++ compiler (the first design estimated a 7 to 9 GB toolchain installation) |
+| deployment | not named | the Python application (`run.bat`) | the trained network exported (TorchScript or ONNX) and run from C++; not done |
+
+The switch to Python was made on the student's statement that it is permitted (section 1.6). It
+changes the language of the code, not what is built: every network, loss, assignment rule and metric
+is still the project's own code, trained and evaluated here.
+
+---
+
+## 13. Engineering and reproducibility
+
+### 13.1 The repository as built
+
+| Part | Contents | Size |
+|---|---|---|
+| `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app` (PyTorch) | 52 modules, 5,348 lines |
+| `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation and the GPU probe | 27 scripts, 10,450 lines |
+| `configs/` | one YAML file per stage; every setting and every decision rule lives here | 12 files |
+| `tests/` | `unittest` modules, run by `test.bat` | 27 files, 255 tests |
+| `docs/` | design, dataset card, experiment log, roadmap, this report | |
+| `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
+
+```mermaid
+flowchart LR
+  RAW[("raw datasets<br/>read-only, outside the repository")] --> AUD["audit"]
+  RAW --> PREP["prepare"]
+  PREP --> PROC[("data/processed, data/splits")]
+  PROC --> NP["fundamentals, learning<br/>(NumPy only)"]
+  PROC --> DL["classify, detect, segment,<br/>lstm, vae (PyTorch, GPU)"]
+  DL --> MOD[("models/")]
+  DL --> EXP[("experiments/: run.json and<br/>metrics per epoch")]
+  MOD --> QC["qc: settings chosen<br/>on validation"]
+  QC --> MOD
+  MOD --> EV["evaluate, robustness"]
+  NP --> REP[("reports/: report, results.json,<br/>figures")]
+  DL --> REP
+  QC --> REP
+  EV --> REP
+  REP --> TST["test.bat: artifact tests<br/>re-derive every choice"]
+  MOD --> APP["run.bat: wsc.app"]
+  APP --> OUT[("outputs/")]
+```
+
+### 13.2 Everything through batch files
+
+| File | What it does |
+|---|---|
+| `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
+| `train.bat` | runs the 12 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
+| `test.bat` | runs the 255 tests (about a minute) |
+| `run.bat` | starts the application (chapter 7) |
+
+Every training stage resumes inside itself: an interrupted run continues from its last finished
+epoch, from checkpoints written to a temporary file and then renamed, so a checkpoint is never half
+written. This was tested by real interruptions (problem 19). Recorded GPU training time for the
+whole project is about 10.5 hours: classification 125 minutes (21 runs), detection 345 (3 runs),
+segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
+
+### 13.3 Reproducibility
+
+- **Seeds.** One seed, `20261112`, for every sampling decision and every run (`configs/datasets.yaml`);
+  repeats use the following seeds and say so.
+- **Configuration.** Every GPU training run (classification, detection, segmentation) keeps in
+  `experiments/<stage>/<run>/run.json` the full configuration it ran with, the parameter count, the
+  best and last epoch, training time and peak GPU memory, next to its metrics per epoch. The LSTM,
+  VAE and `qc` stages keep their configuration in their `results.json`, and their metrics per epoch
+  in `experiments/`.
+- **Environment.** Python 3.11 with pinned versions (`requirements.txt`: PyTorch 2.11.0 with CUDA
+  12.8, NumPy 2.4.6, OpenCV 5.0.0.93, PyYAML 6.0.3, Matplotlib 3.11.2).
+- **Limits.** GPU training is not bit-for-bit repeatable (cuDNN chooses algorithms at run time;
+  float16 sums are ordered differently): the same weights evaluated twice can differ in the third
+  decimal, and retraining with the same seed was not measured. For that reason each comparison is
+  read against a measured seed spread (chapter 4) or a bootstrap interval, never against zero.
+- **From scratch on another machine:** place the two datasets next to the repository as
+  `docs/DATASET_CARD.md` section 1 describes, then `setup.bat install`, `train.bat` (about 11 hours on
+  this laptop), `test.bat`, `run.bat demo`.
+
+### 13.4 Testing
+
+The 255 tests are of two kinds:
+- **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
+  optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
+  assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against
+  PyTorch's; the VAE's KL term; purity windows, the tracker and the belt shift; the application chain
+  on real frames; and a rule that fails if a from-scratch package imports PyTorch.
+- **Artifact tests** that check what each stage left on disk: every choice re-derived from the
+  stored validation numbers by the rule in its configuration; the stored weights reloaded and their
+  reported test scores reproduced; every "met" or "not met" sentence and every written reading
+  checked against its number. A report that says something its data does not support fails the
+  test suite.
+
+### 13.5 What went wrong, and what it taught
+
+`PROJECT_PROGRESS.md` lists 25 problems met and how each was handled. The ones with a lesson beyond
+this project:
+
+| Problem | Lesson |
+|---|---|
+| a smoke run passed, then the full segmentation run ran out of memory on its first step (S-00); a smoke run passed, then the full VAE run produced NaN in epoch 1 (problem 20) | small subsets check that code runs, not memory or numerics at full scale: the heaviest real batch and the first full-data epochs are now tried before a long run |
+| a first check of the ImageNet weights trusted confident answers (problem 13); a report reading claimed more than its design showed (problem 22); an approved control would have controlled nothing (problem 23) | a check needs a control that could fail; claims are read against the design, not only against the numbers |
+| the tracker rule rewarded errors that cancel (problem 25) | a selection criterion should count errors that cannot offset each other |
+| Claude Code stopped long background training runs when the laptop ran low on memory (problem 19) | long runs go in their own window; checkpoints must survive any interruption |
+| a batch file edited while it ran resumed at the wrong line (problem 4); a path with parentheses broke batch blocks | operational details of Windows batch files that now have rules in `docs/DESIGN.md` section 5 |
+
+Decision rules were written into the configuration and the experiment log before each run from week
+4 on, and test results were never used to re-choose: where a test score had been seen before a
+decision, the log says so (section 4.4).
