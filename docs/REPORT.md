@@ -17,8 +17,8 @@ choices were made on validation data; the test split was scored once, afterwards
 | 2. Data and its governance | problem framing and dataset governance (10%) | P2, CT8a-e | written |
 | 3. Neural-network fundamentals and tensor mathematics | fundamentals and tensor mathematics (20%) | CT1, CT2, U1, U2 | written |
 | 4. Optimization, learning rules and controlled experiments | optimization, learning rules, regularization, rigor (15%) | CT3, CT4, U1.4, U3 | written |
-| 5. Vision: classification, detection, segmentation | CNN classification, segmentation and detection (20%) | CT5, CT6a-e, U3.8, U4, P7b | to be written |
-| 6. Sequence and generative models | RNN/LSTM plus VAE/GAN (15%) | CT7a-b, U5.1-U5.2, P9a-b | to be written |
+| 5. Vision: classification, detection, segmentation | CNN classification, segmentation and detection (20%) | CT5, CT6a-e, U3.8, U4, P7b | written |
+| 6. Sequence and generative models | RNN/LSTM plus VAE/GAN (15%) | CT7a-b, U5.1-U5.2, P9a-b | written |
 | 7. The quality controller and the application | software engineering, testing, performance, usability (10%) | P7a, CT9e | to be written |
 | 8. Evaluation of the whole system | software engineering, testing, performance, usability (10%) | P10a, CT9g | to be written |
 | 9. Robustness and error analysis | report, reproducibility, responsible use (10%) | P10b, CT8f | to be written |
@@ -457,3 +457,273 @@ available at its own connection. Backpropagation sends the error back through th
 which is what lets it train them, and it is the rule every deep model of chapters 5 and 6 uses.
 
 ![Hebb against Oja](../reports/learning/hebb_oja.png)
+
+---
+
+## 5. Vision: classification, detection and segmentation
+
+Every network in this chapter is defined in this repository (`wsc/models/`) and trained by its own
+code (`wsc/train/`) on PyTorch; no detection or segmentation library is used, and torchvision is not
+installed. The ImageNet weights of two backbones are the only outside parameters. All training ran on
+the laptop's 4 GB GPU with float16 autocast and gradient scaling, augmentation on the GPU, and
+selection on validation (stages `classify`, `detect`, `segment`).
+
+### 5.1 Material classification on object crops
+
+**Networks** (`wsc/models/classifiers.py`):
+
+| Network | Input | Parameters | Start |
+|---|---|---|---|
+| WasteCNN: four stages of two 3x3 convolutions and max-pooling, global average pooling, dropout | 64x64 | 1,175,272 | random |
+| ResNet-18 | 128x128 | 11,180,616 | random, or ImageNet weights |
+| GoogLeNet (Inception-v1 with batch normalisation, no auxiliary heads) | 128x128 | 5,608,104 | ImageNet weights |
+
+**Were the ImageNet weights loaded correctly?** Every tensor of the released files was matched by
+name and shape (11,689,512 values for ResNet-18, 6,624,904 for GoogLeNet). A first check that trusted
+confident answers was wrong, because GoogLeNet with random weights is confident too (mean top
+probability 1.000). The check that stands (C-03): with ImageNet weights the two independently trained
+networks give 8 different crops 5 different answers each and share their top label (within the
+other's top five) on 81% of the crops; with random weights, 1 to 2 different answers and 0% agreement.
+
+**Benchmark** (C-01; training: SGD with Nesterov momentum, cosine schedule, label smoothing 0.1,
+balanced class weighting; 40 epochs for WasteCNN, 30 for the others, whose learning rate was chosen
+on validation from 0.003, 0.01 and 0.03; the best validation epoch kept). Test macro-F1 over the
+8 classes, with 95% intervals from resampling whole objects:
+
+| Model | Validation | Test, per crop | Test, per object | Train time |
+|---|---|---|---|---|
+| **GoogLeNet, ImageNet, fine-tuned (selected)** | **0.648** | **0.655 (0.606 to 0.694)** | 0.698 | 9.2 min |
+| ResNet-18, ImageNet, fine-tuned | 0.611 | 0.614 (0.570 to 0.651) | 0.650 | 7.5 min |
+| WasteCNN, from scratch (best of its one-factor group: no class weighting) | 0.576 | 0.569 (0.508 to 0.615) | 0.596 | 4.4 min |
+| ResNet-18, from scratch | 0.487 | 0.477 (0.436 to 0.511) | 0.491 | 6.9 min |
+| baseline MLP on 64 SVD features (chapter 3) | | 0.252 (0.231 to 0.273) | 0.242 | |
+
+Paired differences, both models scored on the same resampled objects in every bootstrap round:
+- **Transfer learning**: ResNet-18 from ImageNet minus ResNet-18 from scratch, **+0.137** (+0.103 to
+  +0.169). Pre-training matters more than any setting studied in chapter 4.
+- **GoogLeNet against ResNet-18**, both fine-tuned: GoogLeNet is better by 0.041 (0.010 to 0.072)
+  with half the parameters.
+- **Selected model against the baseline**: +0.404 (+0.358 to +0.442), so the target of 0.40 is met
+  with a wide margin.
+
+Per class (selected GoogLeNet, test): F1 0.864 `pet`, 0.831 `ecal`, 0.767 `pead`, 0.631 `metal`,
+0.616 `mixed_plastic_soft`, 0.600 `pet_oleo`, 0.586 `mixed_plastic_rigid` and 0.348 `cardboard`. The
+rare classes are far better than the baseline's (0.075, 0.092, 0.072 for `metal`, `cardboard`,
+`pet_oleo`), but `cardboard`, with 53 test crops of 14 objects, stays weak.
+
+![Test macro-F1 with intervals](../reports/classify/benchmark_test_f1.png)
+
+![Confusion matrix of the selected classifier](../reports/classify/confusion_matrix.png)
+
+**Where the classifier sits in the product.** The live application uses the detector's own class
+head (section 5.3), which names the material of each box in the same pass that finds it. The
+crop classifiers answer the compendium's classification and architecture-benchmark requirements
+(CT6a, CT6e) and give the material-recognition ceiling on clean, centred crops: 0.655 macro-F1,
+against which the detector's class decisions can be read.
+
+### 5.2 What the convolutions compute, in 2D and 3D
+
+**2D feature maps.** The four stages of the trained WasteCNN turn a crop into 32 maps of 32x32, then
+64 of 16x16, 128 of 8x8 and 256 of 4x4; no channel is dead on the crops shown. Fine-tuning ResNet-18
+moved its first-stage kernels by 12.0% of their norm and its last-stage kernels by 15.1%: the early,
+generic edge and colour filters change least (`reports/classify/` section 6).
+
+![Feature maps of WasteCNN](../reports/classify/feature_maps.png)
+
+**3D convolution over time.** Four hand-set 3x3x3 kernels were run over 8 consecutive frames of a
+validation scene (C-03); `conv3d` equals the definition written as a loop to 2.2e-16. A spatial edge
+kernel responds 3.8 times more strongly on objects than elsewhere; a temporal-difference kernel,
+(frame t+1 - frame t-1) / 2, shows where objects arrived and left (2.3 times); a temporal mean
+smears the moving objects along the direction of travel; a moving-edge kernel keeps only the edges
+that move. No single frame contains direction or speed of travel; the temporal kernels show both,
+which no 2D kernel can. On this belt, though, motion does not single out objects better than edges
+do, because everything on the belt moves together. That observation returned in week 7: one shared
+motion for every object is exactly what the final tracker exploits (chapter 7).
+
+![3D convolution over consecutive frames](../reports/classify/conv3d.png)
+
+### 5.3 Object detection: WasteYOLO-R18 against RetinaNet-R18
+
+The compendium asks for "YOLO with ResNet/GoogLeNet" and a benchmark of at least two architectures.
+Two detectors were built on the same ResNet-18 backbone, so the comparison is between detection
+paradigms:
+
+| | WasteYOLO-R18 (main model) | RetinaNet-R18 |
+|---|---|---|
+| Paradigm | single stage, anchor-free (YOLO family) | single stage, anchor-based |
+| Neck | SPPF and a PAN of C2f blocks (P3 to P5) | feature pyramid P3 to P7 |
+| Head | decoupled box and class branches; boxes as distributions over 16 bins | 9 anchors per position (46,035 at 640x384); four-layer towers |
+| Assignment and losses | task-aligned assignment (top 10 per object); complete-IoU and distribution focal loss for boxes; binary cross-entropy for classes | IoU-threshold assignment; focal loss for classes, smooth-L1 for boxes |
+| Parameters | 14,870,680 | 19,916,460 |
+
+Label assignment, losses, decoding, non-maximum suppression and the COCO-style evaluator
+(`wsc/evaluation/detection.py`) are the project's own code and are unit-tested on hand-computed
+cases. **Before the long runs** both detectors were trained on small subsets (D-00): RetinaNet's class
+loss stayed flat for about 120 steps, as a focal loss with a 0.01 prior does, so it was also trained
+and evaluated on 32 frames to rule out an encoding bug (loss and mAP moved together; no bug).
+
+**Results** (D-01, D-02; 3,590 training frames, the epoch with the best validation mAP@0.5:0.95 kept):
+
+| Run | Epochs run (kept) | Validation mAP@0.5 | **Test mAP@0.5** | Test mAP@0.75 | Test mAP@0.5:0.95 | Train time |
+|---|---|---|---|---|---|---|
+| **WasteYOLO-R18 (selected)** | 55 of 100, early stop (30) | 0.454 | **0.455** | 0.383 | 0.332 | 78 min |
+| RetinaNet-R18 | 60 of 60 (60) | 0.419 | 0.438 | 0.310 | 0.284 | 167 min |
+| WasteYOLO-R18, rerun with a 60-epoch schedule | 60 of 60 (25) | 0.452 | 0.452 | 0.377 | 0.331 | 100 min |
+
+- The two paradigms are close at IoU 0.5; WasteYOLO's boxes are tighter (mAP@0.75 0.383 against
+  0.310), it trains in half the time and it runs faster (75 against 29 frames per second for the
+  network with decoding, float32).
+- **The rerun (D-02)** asked whether the first run's early stop, with the learning rate still at 45%
+  of its start, cut off a gain. It did not: with the schedule allowed to finish, validation mAP
+  peaked at epoch 25 and then fell while the training loss kept falling.
+- **Per class** (test AP@0.5): `pet` 0.764, `pet_oleo` 0.727, `ecal` 0.660, `pead` 0.541,
+  `mixed_plastic_rigid` 0.438, `mixed_plastic_soft` 0.279, `metal` 0.198, `cardboard` 0.038. The two
+  weakest classes are contaminants of the plastic stream, and they have 16 and 14 test objects; a
+  single object moves their AP by several points.
+- The target (0.45) is met only just. The SortWaste authors' published baselines with larger
+  detectors are higher (0.57 to 0.59, section 1.3); the gap is the price of a model that trains and
+  runs on a 4 GB laptop GPU.
+
+![Per-class AP of the detectors](../reports/detect/detect_per_class_ap.png)
+
+![A test frame: annotations and detections](../reports/detect/sample_0008_1882_5.jpg)
+
+### 5.4 Semantic and instance segmentation
+
+Segmentation uses ZeroWaste-f, the dataset with polygons. The detector became a multi-task network
+(15,565,105 parameters, 4 classes): a **prototype branch** (32 prototype masks at a quarter of the
+input; an object's mask is the sigmoid of its own 32 coefficients times the prototypes, cut to its
+box) gives instance masks, and a **semantic head** on the fused pyramid gives a class for every
+pixel. One forward pass yields boxes, instance masks and the semantic map.
+
+**A memory failure at full scale** (S-00): the first full run stopped on its first step, out of GPU
+memory, because the mask loss copied the image's 32 prototype maps once per positive point (760
+positives, 1.6 GiB). The smoke run had too few objects per batch to show it. The loss is now
+computed one image at a time and checkpointed (same value and gradients, unit-tested to 1e-10), and
+one step on the 16 heaviest real training frames was tried before restarting: 2.3 GB of the 3.1 GB
+budget.
+
+**Results** (S-01, test, 929 frames):
+
+| Measure | Value |
+|---|---|
+| mask mAP@0.5 / mAP@0.5:0.95 | 0.418 / 0.261 |
+| box mAP@0.5 | 0.406 |
+| mIoU over the 4 classes / with background | 0.367 / 0.474 |
+| mean Dice over the 4 classes | 0.508 |
+| IoU per class | `soft_plastic` 0.561, `cardboard` 0.547, `metal` 0.208, `rigid_plastic` 0.152 |
+| area purity of the cardboard stream, error per frame | mean 12.1 points, median 6.2, 95th percentile 46.7 |
+
+No mIoU target was set before the run, so these numbers are the project's reference. The weak
+classes are the same kind as in detection: small, rare objects (`metal`, 63 test objects). Area
+purity is skewed: half the frames are within 6.2 points, but frames with a few large objects swing
+it by tens of points, because one flat piece of cardboard outweighs many small items.
+
+![Segmentation: per-class IoU and AP](../reports/segment/segment_per_class.png)
+
+---
+
+## 6. Sequence and generative models
+
+### 6.1 The stream monitor: forecasting the belt
+
+**Task** (T-01, stage `lstm`, CPU, under 2 minutes). From the last 30 frames (6 s) of a scene, forecast
+the class composition of the next 10 frames (2 s); purity and the alert follow from it. Each frame
+has 24 features: objects per class, objects appearing for the first time per class, and each class's
+share. Windows never cross a scene; train, validation and test have 19, 4 and 4 scenes (2,828, 624 and
+620 overlapping windows).
+
+**Models.** A stacked LSTM (2 layers of 64, 56,905 parameters) and a single-layer tanh RNN (64 units,
+6,345 parameters), each with a composition head and an alert head, three seeds each; against two
+baselines without learning: persistence (the next 2 s look like the last frame) and a moving average.
+The LSTM and RNN steps are also written out by hand, gate by gate (`wsc/models/sequence.py`), and a
+unit test checks them against PyTorch's.
+
+| Model (test, seed chosen on validation) | Composition error (points) | Purity error (points) | Alert F1 |
+|---|---|---|---|
+| stacked LSTM | 4.05 (± 0.06 over seeds) | 6.37 (± 0.12) | 0.53 |
+| tanh RNN | **3.77** (± 0.06) | **5.74** (± 0.10) | 0.56 |
+| persistence | 4.73 | 7.29 | 0.31 |
+| moving average | 5.20 | 7.74 | 0.02 |
+
+**Reading.** Both learned models beat both baselines on every measure, on validation and on test.
+The smaller tanh RNN beats the LSTM by 0.6 points, more than five seed standard deviations, and the
+difference was visible on validation already. Every run kept epoch 7 or 8 of 22 to 23: after that,
+validation error rises while training loss falls. With 19 short training scenes the larger model
+overfits sooner, and a 6-second window of a slowly changing mixture does not need the LSTM's long
+memory. **The application keeps the LSTM** all the same (the student's decision of 2026-11-14): the
+compendium asks for a deep RNN or an LSTM, and a one-layer RNN is not deep. The cost, 0.6 points, is
+small next to the 8-point purity target.
+
+**On the detector's output instead of the annotations** (Q-01, Q-02). Deployed, the monitor sees the
+detector's boxes and the tracker's new objects, not the annotations. The LSTM trained on annotations
+loses accuracy on them (purity error 9.06 points on test). Retrained on features built from the
+detections (same architecture, same settings), it reaches **7.12 points against 8.27 for
+persistence** on test (7.31 against 10.04 on validation), and the application uses it. Its alert F1
+on test is lower than persistence's (0.28 against 0.38). A caveat: the detector is much better on its
+own training frames (pooled F1 0.94 against 0.57 on validation and 0.54 on test), so this forecaster
+learns from cleaner inputs than it meets.
+
+The step, sigmoid and tanh behaviour the compendium asks to compare is in section 4.2; inside the
+recurrent cells, sigmoid gates decide what to keep and tanh squashes the state.
+
+![LSTM purity forecast on a test scene](../reports/lstm/lstm_purity_forecast.png)
+
+### 6.2 A conditional VAE for the rare waste classes
+
+**Model** (stage `vae`, `wsc/models/vae.py`, 2,208,963 parameters). 64x64 crops with the class given
+to both encoder and decoder; four stride-2 convolutions down to a 64-dimensional Gaussian latent, and
+a mirrored decoder. Loss: reconstruction (binary cross-entropy over the 12,288 values of a crop) plus
+β times the KL divergence, with β warmed up from 0 to 1 over 20 epochs. Kept at epoch 76 of 96
+(validation reconstruction loss 6,825.5, KL 100.9).
+
+**A numerical failure on the first full run** (problem 20). It stopped at step 9 of epoch 1 with a
+CUDA assertion. Replaying it with a check after every step showed the encoder's log-variance at 103.7:
+`exp` overflowed, the KL term became infinite, and with β still 0 the loss was 0 · ∞ = NaN, which
+corrupted the weights. Nothing holds the log-variance down while β is 0. Bounding it to [-10, 10]
+was compared with a warm-up that never uses β = 0, over 35 epochs on the full data; the bound was
+stable (active only in the first epochs) and reached a lower loss, so it was kept, with a unit test.
+
+**The latent space.** The latent means of the validation crops, projected on their first two
+principal components (with the project's own PCA), overlap across classes. For a *conditional* VAE
+that is the expected outcome: the class is given to the decoder separately, so the latent code does
+not need to carry it.
+
+![VAE samples per class](../reports/vae/vae_samples.png)
+
+![Latent means of the validation crops](../reports/vae/vae_latent.png)
+
+**Do the samples look like their class?** The selected WasteCNN labelled 64 samples of each class:
+on average 12.7% were given the class they were drawn for, which is chance (12.5%). Only `pead`
+samples were recognised (95%). The samples are blurry, as VAE samples with a pixel-wise loss are;
+they carry rough shape and colour, not the features that tell the classes apart.
+
+### 6.3 Do the samples help the classifier? A study with a control
+
+WasteCNN was trained with and without one synthetic crop per real crop of `metal`, `cardboard` and
+`pet_oleo`, two seeds each; validation and test use real crops only (V-01).
+
+| Training crops | Test macro-F1, seed 1 | seed 2 |
+|---|---|---|
+| real only | 0.478 | 0.466 |
+| real + VAE samples | 0.543 | 0.534 |
+| real only, rare-class loss weights as with the samples (control, V-02) | 0.542 | 0.560 |
+
+Adding the samples raised test macro-F1 with both seeds (+0.065 and +0.068, both intervals above
+zero). But adding them also halves the loss weight of every real crop of a rare class, since a class's
+balanced weight is shared with its samples, and chapter 4 showed this network gains from less class
+weighting. The control trains on the real crops only, with exactly that lower weight. **Against the
+control, the samples add nothing measurable**: +0.001 (-0.026 to +0.027) and -0.026 (-0.056 to
++0.006). The whole gain is the reweighting.
+
+Two corrections shaped this result, and both are recorded. The generated report first said "the
+samples helped"; the wording was corrected when the design was examined (problem 22). The control
+first approved, copies of the real rare crops, would have controlled nothing, because a copied crop
+has half the weight but is seen twice, so each real image keeps its effective weight; the matching
+control above was used instead, and the student was told (problem 23).
+
+**Conclusion.** The VAE is the project's generative component, with a visualised latent space and
+class-conditional samples. It is not claimed to help the classifier: on this data, its samples do
+not.
+
+![The rare-class study](../reports/vae/vae_rare_study.png)
