@@ -3,7 +3,9 @@
 Waste Sorting and Recycling Quality Controller. First written at the end of the assessment phase
 (2026-11-12). **Revised 2026-11-13: the implementation language is now Python** (section 0);
 sections 4 to 6 were rewritten for that, and section 6 describes the preparation stage as built.
-Sections 1, 2 and 6 are measurements or working code; sections 3, 7 and 8 are still a plan.
+Sections 1, 2 and 6 are measurements or working code; sections 3, 7 and 8 were the plan, built as
+described except where the experiment log records a change. **Revised 2026-11-16:** sections 4 and 5
+show the architecture and the automation as built.
 
 Contents: 0 Language · 1 Environment · 2 Measured feasibility · 3 Models · 4 Software architecture ·
 5 Automation · 6 Data preparation · 7 Quality-control definitions · 8 Evaluation and acceptance ·
@@ -300,47 +302,101 @@ all hyperparameters, seed, wall time, peak GPU memory and final metrics.
 
 ## 4. Software architecture
 
+As built (2026-11-16). The design-stage diagram of 2026-11-12 is in the Git history (commit
+`282f6c3`); what changed while building is listed under the diagrams.
+
+### Pipeline: from raw data to reports
+
+Every box on the left is a stage of `train.bat`; each reads only what earlier stages wrote.
+
 ```mermaid
 flowchart LR
-  subgraph RAW["Raw data (read-only)"]
-    ZW["ZeroWaste-f: polygons + semantic masks"]
-    SW["SortWaste: boxes + track ids"]
-  end
-  subgraph TOOLS["tools/ : one script per pipeline stage"]
-    AUD["dataset_audit.py"]
-    PREP["prepare_data.py"]
-    PLOT["plots, dashboard"]
-  end
-  subgraph NP["wsc/ : NumPy only"]
-    FUND["fundamentals, tensor_math, learning_rules"]
-  end
-  subgraph PT["wsc/ : PyTorch"]
-    DATA["data: datasets, augmentation"]
-    MODELS["models"]
-    TRAIN["train: mixed-precision trainer, checkpoints"]
-    EVAL["evaluation: F1, mAP, IoU, purity, FPS"]
-    QC["quality_control: tracker, purity, alerts"]
-    APP["app: image, video, camera"]
-  end
-  ZW --> AUD
-  SW --> AUD
-  ZW --> PREP
-  SW --> PREP
-  PREP --> PROC[("data/processed, data/splits")]
-  PROC --> FUND
-  PROC --> DATA
-  DATA --> TRAIN
-  MODELS --> TRAIN
-  TRAIN --> W[("models/")]
-  TRAIN --> LOGS[("experiments/")]
-  W --> EVAL
-  W --> APP
-  MODELS --> APP
-  QC --> APP
-  EVAL --> REP[("reports/")]
-  LOGS --> PLOT
-  REP --> PLOT
+  RAW[("raw datasets<br/>ZeroWaste-f, SortWaste<br/>read-only")] --> AUD["audit"]
+  RAW --> PREP["prepare"]
+  PREP --> PROC[("data/processed<br/>data/splits")]
+  PROC --> NP["fundamentals<br/>learning<br/>(NumPy only)"]
+  PROC --> CLS["classify"]
+  PROC --> DET["detect"]
+  PROC --> SEG["segment"]
+  PROC --> LSTM["lstm"]
+  CLS --> VAE["vae"]
+  DET --> QC["qc: thresholds, tracker,<br/>forecaster on detections"]
+  LSTM --> QC
+  QC --> EVAL["evaluate"]
+  DET --> ROB["robustness"]
+  CLS --> ROB
+  CLS --> MOD[("models/")]
+  DET --> MOD
+  SEG --> MOD
+  LSTM --> MOD
+  VAE --> MOD
+  QC --> MOD
+  NP --> REP[("reports/ one folder per stage:<br/>report, results.json, figures")]
+  CLS --> REP
+  DET --> REP
+  SEG --> REP
+  LSTM --> REP
+  QC --> REP
+  VAE --> REP
+  EVAL --> REP
+  ROB --> REP
+  REP --> DASH["dashboard<br/>reports/dashboard.html"]
+  REP --> TEST["test.bat: artifact tests"]
 ```
+
+### Runtime: the application chain (`run.bat`, `wsc/app/`)
+
+```mermaid
+flowchart LR
+  IN["frame: demo video, video file,<br/>folder of frames, image, camera"] --> DET["Detector: WasteYOLO-R18<br/>models/detect"]
+  DET --> SEL["select_detections: score threshold,<br/>cross-class duplicates (models/qc)"]
+  SEL --> TRK["IoUTracker, motion = belt:<br/>one shift per frame"]
+  TRK --> MON["StreamMonitor: count purity of<br/>the last 25 frames, alert rule"]
+  TRK --> FC["Forecaster: LSTM,<br/>models/lstm_det"]
+  FC --> MON
+  MON --> OUT["window (Tkinter), annotated MP4,<br/>frames.csv, detections.csv, summary.json"]
+```
+
+### Packages and what they import
+
+```mermaid
+flowchart TB
+  subgraph NP["NumPy only (a test forbids PyTorch here)"]
+    FUND["wsc.fundamentals"]
+    TM["wsc.tensor_math"]
+    LR["wsc.learning_rules"]
+  end
+  CORE["wsc.core<br/>configuration, JSON and CSV, paths"]
+  DATA["wsc.data"]
+  MODELS["wsc.models"]
+  TRAIN["wsc.train"]
+  EVALP["wsc.evaluation"]
+  QCP["wsc.quality_control"]
+  APP["wsc.app"]
+  TOOLS["tools/: one run_ and one plot_ script per stage,<br/>audit, preparation, probe, dashboard"]
+  DATA --> CORE
+  DATA --> MODELS
+  TRAIN --> DATA
+  TRAIN --> MODELS
+  TRAIN --> EVALP
+  APP --> CORE
+  APP --> DATA
+  APP --> MODELS
+  APP --> QCP
+  TOOLS --> NP
+  TOOLS --> TRAIN
+  TOOLS --> EVALP
+  TOOLS --> QCP
+  TOOLS --> APP
+```
+
+Arrows point from a package to what it imports (`wsc.models`, `wsc.evaluation` and
+`wsc.quality_control` import no other project package). Changes from the design-stage diagram:
+- the application gained a `demo` mode and a tracker that follows the belt (experiment log Q-02),
+  and reads its settings from the stage `qc`, which did not exist in the design;
+- `wsc.quality_control` gained `filtering` (score thresholds and cross-class duplicates);
+- the stages `qc` and `dashboard` were added; the dashboard is built from the stored results, not by
+  the plotting scripts.
 
 ### 4.1 Packages
 
@@ -380,19 +436,21 @@ standard library, because the installed OpenCV build is headless (section 1.3); 
 
 ```text
 WasteSortingController/
-  setup.bat  test.bat  train.bat  run.bat      batch entry points (run.bat arrives in week 7)
-  requirements.txt
-  configs/          datasets.yaml, prepare.yaml, streams.yaml, models/*.yaml, experiments/*.yaml
+  setup.bat  train.bat  run.bat  test.bat  gui.bat   batch entry points (section 5)
+  requirements.txt                              pinned Python packages
+  configs/          one YAML file per stage, streams.yaml, acceptance.yaml
   wsc/              the project's Python package (section 4.1)
-  tools/            stage entry scripts, audit, hardware probe, plots, dashboard
-  tests/            unit tests
-  scripts/          env.bat and helpers used by the batch files
+  tools/            run_<stage>.py and plot_<stage>.py per stage; audit, preparation, probe, dashboard
+  tests/            unittest modules (unit tests and artifact tests)
+  scripts/          env.bat, used by every batch file
   data/             processed/ (generated, not in Git) and splits/ (frame lists, in Git)
-  models/           trained weights and ImageNet weights (not in Git)
-  experiments/      one folder per run: config snapshot, metrics.csv, log, curves
-  reports/          dataset_audit/ prepare/ hardware/ fundamentals/ benchmarks/ dashboard.html
-  docs/             DESIGN, DATASET_CARD, MODEL_CARD, ROADMAP, EXPERIMENT_LOG, REPORT, USER_GUIDE
-  demo/             demo plan and sample outputs
+  models/           selected.json per stage (in Git) and trained weights (not in Git)
+  experiments/      one folder or file per training run: configuration and metrics per epoch
+  reports/          one folder per stage (report, results.json, figures) and dashboard.html
+  docs/             DESIGN, DATASET_CARD, MODEL_CARD, USER_GUIDE, REPORT, EXPERIMENT_LOG, ROADMAP, figures/
+  demo/             the demo scene as a video (not in Git) and its ground-truth counts
+  gui/              the graphical front end: Tauri (Rust, src-tauri/) and its page (ui/); gui/README.md
+  outputs/          what run.bat writes (not in Git)
 ```
 
 ### 4.3 Conventions
@@ -409,22 +467,19 @@ WasteSortingController/
 
 ## 5. Automation: everything through batch files
 
-| File | Purpose | State |
-|---|---|---|
-| `setup.bat` | Environment check: Python, packages, GPU, datasets, disk space. `setup.bat install` installs the packages first. Safe to rerun. | **exists** |
-| `test.bat` | Runs every unit test. Tests that need the prepared data are skipped, with a message, until `train.bat prepare` has run. | **exists** |
-| `train.bat` | Runs the pipeline stage by stage. No argument: every pipeline stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted overnight run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes: tested by killing a stage). | **exists**: pipeline stages `audit`, `prepare`, `fundamentals` and `learning`; optional stages `smoke` (every stage on a small subset, under a minute) and `probe` (25 minutes), which run only when named |
-| `run.bat` | Start the application: a menu (image, video, camera, benchmark) or direct arguments. | planned, week 7 |
+| File | Purpose |
+|---|---|
+| `setup.bat` | Environment check: Python, packages, GPU, datasets, disk space. `setup.bat install` installs the pinned packages first. Safe to rerun. |
+| `test.bat` | Runs every unit test and artifact test. Artifact tests of a stage are skipped, with a message, until the stage has run. |
+| `train.bat` | Runs the 13 pipeline stages in order: `audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`. No argument: every stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes). Optional stages, run only when named: `smoke` (every stage on a small subset, about 15 minutes) and `probe` (GPU feasibility, 25 minutes). |
+| `run.bat` | Starts the application: a menu, or the modes `demo`, `video`, `image`, `camera` directly (`docs/USER_GUIDE.md`). |
+| `gui.bat` | Starts the graphical front end (`gui/`, a Tauri app); builds it first with `cargo` if it is missing. It runs the same Python application as `run.bat` and shows its results. |
 
 There is no build step: the project is pure Python.
 
-Stage order: `audit` → `prepare` → `fundamentals` → `learning` (these four exist) → `classify` →
-`detect` → `segment` → `lstm` → `vae` → `evaluate` (planned).
-
-Each training stage will first run a **smoke pass** (a few dozen images, a few iterations, then
-evaluation and checkpoint reload) and start the long run only if that pass succeeds.
-`train.bat smoke` runs the smoke pass of every stage that exists (today `prepare`, `fundamentals` and
-`learning`, under a minute) and grows with the pipeline: the whole pipeline end to end in minutes.
+Each training stage resumes inside itself: an interrupted run continues from its last finished
+epoch, and finished runs are not trained again. Before a long run, its smoke pass, the heaviest real
+batch and the first full-data epochs are tried (`PROJECT_PROGRESS.md`, problems 18 and 20).
 
 Two practical details found while building the runner:
 - The project path contains parentheses, which break naive batch `if ( ... )` blocks. The scripts

@@ -84,7 +84,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01, Q-02 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 263, all passing, none skipped | `tests/` (28 files) | `test.bat` (1 min) |
+| Unit tests: 265, all passing, none skipped | `tests/` (28 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02 | |
 
@@ -200,7 +200,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 263 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 265 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
 | ... stage `qc` (14 + 5 tests) | the detection filter, motion tracking, the belt shift (common shift against entering and leaving objects, median refinement, fallback to the last shift) and the belt tracker (objects that move more than their size, missed frames), windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
@@ -301,6 +301,16 @@ prepared SortWaste frames).
     of Q-01, not on test results. Writing the belt tracker's tests also showed the per-track IoU
     tracker linking an object to a different object two frames later; the test was respaced to
     test what it meant to.
+26. **The menu's image and video options failed on a pasted path** (found by the student, 2026-11-16):
+    a path copied with "Copy as path" or dragged into the window arrives in quotes, and `run.bat` added
+    its own, so the path split at the space in "PROJECTS (Deep Learning)" (`unrecognized arguments`).
+    `run.bat` now drops quotes from the entered path and stops with a message on an empty one; both
+    ways of entering the path were tried. Image mode's bar also said "objects counted: 0" (a track
+    needs two frames); it now gives the purity of the image and the objects in it (tested).
+    Next the student found that the menu's image option seemed to do nothing: it saved the result
+    without showing it. The menu now shows the annotated image in a window until it is closed
+    (`--show`), and the console lists the objects per class and the purity (tested with a
+    stand-in window).
 
 ## Outstanding issues
 
@@ -331,30 +341,30 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 263 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 265 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (263 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (265 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
 | 9 | LSTM temporal monitoring module | **completed and tested**: on annotation features (T-01) and retrained on detector features (Q-02: 7.12 points against 8.27 for persistence; Q-01 had tied) |
 | 10 | VAE/GAN module | **completed and tested** (V-01, V-02); the samples are not recognisable as their class and do not help the classifier, which the report states |
 | 11 | Purity and contamination controller | **completed and tested**, settings chosen on validation (Q-01, Q-02) and the student's threshold decision: all 4 due test alerts raised (6 false); belt-motion tracker, 713 of 839 objects counted. Measured weaknesses: objects the detector misses at 0.7 (metal 1 of 16, pead 146 of 217), false alerts |
-| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32 |
+| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32. A graphical front end (`gui.bat`, Tauri: Rust and a web view) added on the student's request on 2026-11-17: built, started, 3 Rust unit tests pass; the student's check of the window is pending |
 | 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
 | 15 | Confusion matrices and metric visualizations | **completed**: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); the metric dashboard (2026-11-16): `reports/dashboard.html`, built by the stage `dashboard` from the stored results of every stage (`tools/build_dashboard.py`, `tests/test_dashboard.py`) |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | **completed** (2026-11-16): `docs/MODEL_CARD.md` (the deployed detector and forecaster with their settings; the other trained models in its section 10); designs in `docs/DESIGN.md` section 3; each model in its report and in `docs/REPORT.md` |
 | 18 | Technical report | **completed** as a complete draft (2026-11-16), awaiting the student's review: `docs/REPORT.md`, a summary and 13 chapters mapped to the compendium's rubric, every number traced to a stage report or experiment-log entry |
-| 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
+| 19 | Architecture diagram | **completed** (2026-11-16): `docs/DESIGN.md` section 4, as built: the stage pipeline, the application chain and the package imports (Mermaid; render on GitHub or in a Markdown viewer with Mermaid) |
 | 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
-| 21 | Demonstration instructions | partially implemented: `docs/USER_GUIDE.md` (running every mode, reading the window and the outputs; tried with the trained models); the demo plan for the student's video follows |
+| 21 | Demonstration instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` (every mode, the window, the outputs) and `demo/DEMO_PLAN.md` (preparation, a 13-shot list of about 7 minutes with what to say, what not to do); the video itself is recorded by the student |
 | 22 | Individual contribution record | pending |
 | 23 | Reproducibility instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` sections 2, 3 and 6, `docs/REPORT.md` 13.3; seeds, pinned `requirements.txt`, `setup.bat`, `train.bat`, `test.bat` |
-| 24 | Final presentation content | pending |
+| 24 | Final presentation content | **completed** as content (2026-11-16): `docs/PRESENTATION.md`, 16 slides with on-slide text, the figure for each from the repository, and speaker notes |
 
 ## Next steps
 
@@ -364,7 +374,7 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 |---|---|
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
 | 18 Nov | chapters 9 to 13 and the summary; model card; user guide (all done on the 16th) |
-| 19 Nov | metric dashboard (a `train.bat` stage; done on the 16th), as-built architecture diagram, demo plan, presentation content |
+| 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content (all done on the 16th) |
 | 20 Nov | contribution record (needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit; the submission zip (a batch file builds it) |
 | 21 Nov | submission |
 

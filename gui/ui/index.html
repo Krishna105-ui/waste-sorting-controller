@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waste Sorting Controller</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Waste Sorting and Recycling Quality Controller</h1>
+      <div class="sub" id="where">Looking for the project and Python...</div>
+    </div>
+    <div class="header-actions">
+      <button class="ghost" id="open-dashboard" disabled>Metric dashboard</button>
+      <button class="ghost" id="open-outputs">Outputs folder</button>
+    </div>
+  </header>
+
+  <div id="problem" class="banner" hidden></div>
+
+  <main>
+    <section class="panel controls" aria-label="What to run">
+      <h2>1. Choose what to look at</h2>
+      <div class="modes" role="radiogroup" aria-label="Mode">
+        <label class="mode"><input type="radio" name="mode" value="image" checked>
+          <span><strong>One image</strong><small>a photo of the belt; the result appears here</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="demo">
+          <span><strong>Demo scene</strong><small>39 s of a SortWaste test video</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="video">
+          <span><strong>Video file</strong><small>an .mp4 or .avi of the belt</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="folder">
+          <span><strong>Folder of frames</strong><small>images read in name order</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="camera">
+          <span><strong>Webcam, live</strong><small>a demonstration, not a measurement</small></span></label>
+      </div>
+
+      <div id="path-row" class="field">
+        <label for="path" id="path-label">Image</label>
+        <div class="path">
+          <input id="path" type="text" placeholder="Choose a file, or paste its path" spellcheck="false">
+          <button id="browse">Browse...</button>
+        </div>
+      </div>
+
+      <h2>2. Options</h2>
+      <div class="field">
+        <label for="target">Target stream (its purity is measured; other classes are contaminants)</label>
+        <select id="target">
+          <option value="plastic" selected>plastic: PET, HDPE, soft and rigid plastic, PET oil</option>
+          <option value="pet">PET only</option>
+          <option value="cartons">liquid-food cartons</option>
+          <option value="cardboard">cardboard</option>
+          <option value="metal">metal</option>
+        </select>
+      </div>
+      <label class="check" id="show-row"><input type="checkbox" id="show" checked> Show the live video window while it runs</label>
+      <label class="check"><input type="checkbox" id="cpu"> Run on the CPU (slower; for computers without an NVIDIA GPU)</label>
+
+      <div class="run-row">
+        <button class="primary" id="run" disabled>Run</button>
+        <button id="stop" disabled>Stop</button>
+        <span id="status" class="status" aria-live="polite"></span>
+      </div>
+      <p class="note" id="mode-note"></p>
+    </section>
+
+    <section class="panel result" aria-label="Result">
+      <div class="result-head">
+        <h2 id="result-title">3. Result</h2>
+        <div class="result-actions">
+          <button class="ghost" id="open-run" hidden>Open output folder</button>
+          <button class="ghost" id="open-media" hidden>Open video</button>
+        </div>
+      </div>
+      <div id="empty" class="empty">Choose an image and press Run. The objects the model finds are marked on it here,
+        with their material, track number and confidence.</div>
+      <figure id="figure" hidden>
+        <img id="picture" alt="The processed frame with every detected object marked">
+        <figcaption id="caption"></figcaption>
+      </figure>
+      <div id="tiles" class="tiles" hidden></div>
+      <table id="classes" hidden>
+        <thead><tr><th>Material</th><th class="num">Objects</th><th></th><th>In the target stream</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note" id="result-note" hidden>Count purity is the share of target-stream objects among the objects
+        seen in the images. It is not the mass purity a bale is sold on.</p>
+    </section>
+  </main>
+
+  <section class="panel log-panel" aria-label="Log">
+    <details id="log-details">
+      <summary>Log of the run</summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 """Waste Sorting and Recycling Quality Controller: the application.
 
-    python -m wsc.app image  PATH            one image -> annotated image + JSON
+    python -m wsc.app image  PATH [--show]   one image -> annotated image + JSON (--show: in a window until closed)
     python -m wsc.app video  PATH [--show]   a video file or a folder of frames -> annotated MP4, CSVs, summary
     python -m wsc.app camera [--index 0]     the webcam, live in a window (Tkinter), recorded like a video
     python -m wsc.app demo   [--show]        a SortWaste test scene assembled into a video, then processed
@@ -18,6 +18,7 @@ import base64
 import csv
 import json
 import sys
+from collections import Counter
 import time
 from pathlib import Path
 
@@ -97,6 +98,12 @@ class Viewer:
         self.root.update()
         return not self.closed
 
+    def hold(self, poll_seconds=0.05):
+        """Keep the last frame on screen until the window is closed (or Esc / q)."""
+        while not self.closed:
+            self.root.update()
+            time.sleep(poll_seconds)
+
     def destroy(self):
         try:
             self.root.destroy()
@@ -108,6 +115,7 @@ def run_stream(pipe, frames, fps, total, out, show=False, title="", limit=0):
     names = pipe.class_names
     writer, viewer = None, Viewer(title) if show else None
     frame_rows, det_rows = [], []
+    preview, preview_objects = None, -1          # the annotated frame with the most objects -> preview.png
     t0 = time.perf_counter()
     for k, frame in enumerate(frames):
         if frame is None or (limit and k >= limit):
@@ -118,6 +126,8 @@ def run_stream(pipe, frames, fps, total, out, show=False, title="", limit=0):
             writer = cv2.VideoWriter(str(out / "annotated.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps,
                                      (img.shape[1], img.shape[0]))
         writer.write(img)
+        if r["objects"] > preview_objects:
+            preview, preview_objects = img, r["objects"]
         counts = np.bincount(r["classes"].astype(int), minlength=len(names))
         frame_rows.append({"frame": k, "objects": r["objects"], **{f"count_{n}": int(c) for n, c in zip(names, counts)},
                            "purity_window": r["purity_window"], "alert": int(r["alert"]),
@@ -135,6 +145,8 @@ def run_stream(pipe, frames, fps, total, out, show=False, title="", limit=0):
         writer.release()
     if viewer:
         viewer.destroy()
+    if preview is not None:
+        cv2.imwrite(str(out / "preview.png"), preview)
     for name, rows in (("frames.csv", frame_rows), ("detections.csv", det_rows)):
         if rows:
             with open(out / name, "w", newline="", encoding="utf-8") as f:
@@ -151,6 +163,7 @@ def run_stream(pipe, frames, fps, total, out, show=False, title="", limit=0):
                "unique_object_purity": float(counts[pipe.monitor.target_ids].sum() / counts.sum()) if counts.sum() else None,
                "mean_window_purity": float(np.mean(purities)) if purities else None,
                "frames_in_alert": int(sum(r["alert"] for r in frame_rows)),
+               "preview": {"file": "preview.png", "objects": int(preview_objects)} if preview is not None else None,
                "median_ms": {k: float(np.median([t[k] for t in pipe.timing])) for k in pipe.timing[0]} if pipe.timing else {},
                "note": "count purity from detections: an image-based proxy, not the mass purity of the stream"}
     (out / "summary.json").write_text(json.dumps(to_jsonable(summary), indent=2), encoding="utf-8")
@@ -194,14 +207,28 @@ def main(argv=None):
             raise SystemExit(f"cannot read {args.path}")
         out = out_dir("image", args.path)
         r = pipe.process(frame)
-        cv2.imwrite(str(out / "annotated.png"), pipe.draw(frame, r))
+        drawn = pipe.draw(frame, r, single_image=True)
+        cv2.imwrite(str(out / "annotated.png"), drawn)
         names = pipe.class_names
         result = {"image": args.path, "detector": pipe.detector.run, "score_threshold": pipe.detector.score_threshold,
                   "objects": [{"class": names[int(c)], "score": float(s), "box": [float(v) for v in b]}
                               for b, s, c in zip(r["boxes"], r["scores"], r["classes"])],
                   "count_purity": r["purity_window"], "target_stream": pipe.monitor.target}
         (out / "result.json").write_text(json.dumps(to_jsonable(result), indent=2), encoding="utf-8")
-        print(f"[app] {len(result['objects'])} objects; outputs in {out}", flush=True)
+        per_class = Counter(names[int(c)] for c in r["classes"])
+        purity = r["purity_window"]
+        print(f"[app] {len(result['objects'])} objects"
+              + (f" ({', '.join(f'{n} {k}' for n, k in per_class.most_common())})" if per_class else "")
+              + (f"; {pipe.monitor.target} purity {100 * purity:.0f}%" if not np.isnan(purity) else ""), flush=True)
+        print(f"[app] annotated image and result.json in {out}", flush=True)
+        if args.show:
+            print("[app] close the window, or press q, to finish", flush=True)
+            viewer = Viewer(f"Waste sorting: {Path(args.path).name}")
+            try:
+                viewer.show(drawn)
+                viewer.hold()
+            finally:
+                viewer.destroy()
         return 0
     if args.mode == "video":
         if not args.path:

@@ -212,7 +212,18 @@ class Pipeline:
         return {"frame": self.frame_index, "boxes": boxes, "scores": scores, "classes": classes, "track_ids": ids,
                 "new_classes": new_classes, **state}
 
-    def draw(self, frame_bgr, result):
+    def status_text(self, result, single_image=False):
+        """The top bar. One image has no time window and no tracks (a track counts after `min_hits` frames), so
+        it states the purity of the image and the objects in it instead."""
+        p = result["purity_window"]
+        purity = "--" if np.isnan(p) else f"{100 * p:.0f}%"
+        if single_image:
+            return f"{self.monitor.target} purity of this image: {purity}   objects in this image: {result['objects']}"
+        return (f"{self.monitor.target} purity (last {self.monitor.window} frames): {purity}"
+                + (f"   forecast next 2 s: {100 * result['forecast_purity']:.0f}%" if not np.isnan(result["forecast_purity"]) else "")
+                + f"   objects counted: {sum(self.tracker.counts())}")
+
+    def draw(self, frame_bgr, result, single_image=False):
         img = frame_bgr.copy()
         s = max(1.0, img.shape[1] / 960)
         for b, sc, c, t in zip(result["boxes"], result["scores"], result["classes"], result["track_ids"]):
@@ -222,12 +233,7 @@ class Pipeline:
             draw_label(img, f"{self.class_names[int(c)]} #{int(t)} {sc:.2f}", x1, y1, colour, s)
         bar_h = int(34 * s)
         cv2.rectangle(img, (0, 0), (img.shape[1], bar_h), (30, 30, 30), -1)
-        p = result["purity_window"]
-        text = (f"{self.monitor.target} purity (last {self.monitor.window} frames): "
-                + ("--" if np.isnan(p) else f"{100 * p:.0f}%")
-                + (f"   forecast next 2 s: {100 * result['forecast_purity']:.0f}%" if not np.isnan(result["forecast_purity"]) else "")
-                + f"   objects counted: {sum(self.tracker.counts())}")
-        cv2.putText(img, text, (int(8 * s), int(23 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s, (255, 255, 255), max(1, int(s)))
+        cv2.putText(img, self.status_text(result, single_image), (int(8 * s), int(23 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s, (255, 255, 255), max(1, int(s)))
         if result["alert"]:
             cv2.rectangle(img, (0, bar_h), (img.shape[1], 2 * bar_h), (40, 40, 200), -1)
             cv2.putText(img, f"CONTAMINATION ALERT: contaminants above {100 * self.monitor.alert_share:.0f}% of objects",

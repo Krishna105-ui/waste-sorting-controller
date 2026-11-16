@@ -67,6 +67,55 @@ class ApplicationTest(unittest.TestCase):
                 self.assertEqual(pipe.draw(img, r).shape, img.shape)
         self.assertEqual(pipe.frame_index, 3)
 
+    def test_one_image_reports_the_objects_in_it_not_the_tracker_count(self):
+        pipe = Pipeline(torch.device("cpu"), DETECT, precision="fp32", score_threshold=0.0)
+        r = pipe.process(cv2.imread(str(self.files[0])))
+        text = pipe.status_text(r, single_image=True)
+        self.assertIn(f"objects in this image: {r['objects']}", text)
+        self.assertNotIn("objects counted", text)                  # a track needs 2 frames: one image would show 0
+        self.assertIn("objects counted", pipe.status_text(r))      # video modes keep the tracker's count
+
+    def test_image_mode_saves_the_result_and_shows_it_with_show(self):
+        import contextlib
+        import io
+        from unittest import mock
+        from wsc.app import __main__ as app
+
+        shown = []
+
+        class FakeViewer:                                          # no real window during the tests
+            def __init__(self, title):
+                self.title = title
+
+            def show(self, frame):
+                shown.append(("show", frame.shape))
+                return True
+
+            def hold(self):
+                shown.append(("hold", None))
+
+            def destroy(self):
+                shown.append(("destroy", None))
+
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            out = io.StringIO()
+            with mock.patch.object(app, "Viewer", FakeViewer), mock.patch.object(app, "out_dir", lambda mode, name: tmp), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(app.main(["image", str(self.files[0]), "--cpu", "--detect-dir", str(DETECT), "--show"]), 0)
+            self.assertTrue((tmp / "annotated.png").exists() and (tmp / "result.json").exists())
+            frame = cv2.imread(str(self.files[0]))
+            self.assertEqual([s[0] for s in shown], ["show", "hold", "destroy"])   # shown, held until closed, closed
+            self.assertEqual(shown[0][1], frame.shape)
+            self.assertIn("objects", out.getvalue())
+            shown.clear()
+            with mock.patch.object(app, "Viewer", FakeViewer), mock.patch.object(app, "out_dir", lambda mode, name: tmp), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                app.main(["image", str(self.files[0]), "--cpu", "--detect-dir", str(DETECT)])
+            self.assertEqual(shown, [])                            # without --show: saved only
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
     def test_camera_mode_states_its_limits_before_opening_the_camera(self):
         import contextlib
         import io
@@ -92,7 +141,7 @@ class ApplicationTest(unittest.TestCase):
             pipe = Pipeline(torch.device("cpu"), DETECT, precision="fp32")
             summary = run_stream(pipe, (cv2.imread(str(f)) for f in self.files), 5.0, len(self.files), tmp)
             self.assertEqual(summary["frames"], len(self.files))
-            for name in ("annotated.mp4", "frames.csv", "summary.json"):
+            for name in ("annotated.mp4", "frames.csv", "summary.json", "preview.png"):
                 self.assertTrue((tmp / name).exists(), name)
             stored = json.loads((tmp / "summary.json").read_text(encoding="utf-8"))
             self.assertEqual(stored["unique_objects"], sum(stored["unique_objects_per_class"].values()))

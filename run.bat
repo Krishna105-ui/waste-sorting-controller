@@ -5,7 +5,7 @@ rem
 rem      run.bat                        menu
 rem      run.bat demo [--show]          a SortWaste test scene as a video, processed and saved
 rem      run.bat video PATH [--show]    a video file or a folder of frames
-rem      run.bat image PATH             one image
+rem      run.bat image PATH [--show]    one image (the menu shows it in a window)
 rem      run.bat camera [--index N]     the webcam, live in a window
 rem      add --cpu to any mode to run without the GPU
 rem
@@ -51,14 +51,24 @@ exit /b %ERRORLEVEL%
 :m_video
 set "INPUT="
 set /p "INPUT=  path to the video file or the folder of frames: "
+if not defined INPUT goto :no_input
+rem A path pasted with "Copy as path" or dragged into the window arrives in quotes; drop them, or the
+rem quotes added below would split it at its first space.
+set "INPUT=%INPUT:"=%"
 %WSC_PYTHON% -m wsc.app video "%INPUT%" --show
 exit /b %ERRORLEVEL%
 
 :m_image
 set "INPUT="
 set /p "INPUT=  path to the image: "
-%WSC_PYTHON% -m wsc.app image "%INPUT%"
+if not defined INPUT goto :no_input
+set "INPUT=%INPUT:"=%"
+%WSC_PYTHON% -m wsc.app image "%INPUT%" --show
 exit /b %ERRORLEVEL%
+
+:no_input
+echo [run] No path given.
+exit /b 1
 
 :m_camera
 %WSC_PYTHON% -m wsc.app camera

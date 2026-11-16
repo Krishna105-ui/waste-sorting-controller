@@ -52,7 +52,7 @@ operator when to take a manual sample, after retraining on that plant's own foot
 checked against human-labelled contamination events.
 
 **How the evidence was produced.** Every model and setting was chosen on validation data, under a
-decision rule written down before its run; the test split was scored once, afterwards. 263 tests,
+decision rule written down before its run; the test split was scored once, afterwards. 265 tests,
 run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
 the stored numbers. Results that did not hold, and first claims that had to be corrected, are
 reported with the rest.
@@ -887,6 +887,15 @@ The live view is a Tkinter window, because the installed OpenCV build is the hea
 carries its class, track number and score on a filled label in the class colour; a bar shows the
 window purity, the forecast and the objects counted; a red banner shows an active alert.
 
+**A graphical front end** (`gui.bat`, `gui/`): a desktop window built with Tauri (a Rust program with
+a web view) for choosing the mode, the file and the options instead of typing commands. It runs the
+same Python application, streams its console output into a log, and shows what the run saved: the
+image with every object marked, the objects per material in the colours of the boxes, the purity,
+and for a video the summary and its busiest annotated frame. It does no detection itself, so its
+results are the evaluated ones. It was built and started on the development laptop, and its Rust unit
+tests (command line per mode, refused input, the output folder read from the console) pass; it was
+added on the student's request on 2026-11-17 (`gui/README.md`).
+
 **Tried with the trained models** (2026-11-16): the demo scene (195 frames) runs at 28.8 frames per
 second and counts 160 of its 174 annotated objects (the stage `evaluate`, reading the same frames as
 JPEGs instead of an MP4, counts 161); in the window it plays at 12.7 frames per second and closes by
@@ -1293,7 +1302,8 @@ is still the project's own code, trained and evaluated here.
 | `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app` (PyTorch) | 52 modules, 5,348 lines |
 | `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe and the dashboard | 28 scripts, 10,884 lines |
 | `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 13 files |
-| `tests/` | `unittest` modules, run by `test.bat` | 28 files, 263 tests |
+| `tests/` | `unittest` modules, run by `test.bat` | 28 files, 265 tests |
+| `gui/` | the graphical front end: a Tauri app (`src-tauri/`, Rust) and its page (`ui/`), started by `gui.bat` | 314 lines of Rust with 3 unit tests, 373 lines of HTML, CSS and JavaScript |
 | `docs/` | design, dataset card, experiment log, roadmap, this report | |
 | `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
 
@@ -1325,7 +1335,7 @@ flowchart LR
 |---|---|
 | `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
 | `train.bat` | runs the 13 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
-| `test.bat` | runs the 263 tests (about a minute) |
+| `test.bat` | runs the 265 tests (about a minute) |
 | `run.bat` | starts the application (chapter 7) |
 
 Every training stage resumes inside itself: an interrupted run continues from its last finished
@@ -1355,7 +1365,7 @@ segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
 
 ### 13.4 Testing
 
-The 263 tests are of two kinds:
+The 265 tests are of two kinds:
 - **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
   optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
   assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against

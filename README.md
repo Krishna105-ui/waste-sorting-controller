@@ -52,7 +52,7 @@ train.bat dashboard     :: one page with the headline numbers of every stage -> 
 train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
-test.bat                :: all unit tests (263; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (265; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished
@@ -60,6 +60,12 @@ runs are not trained again. Run one GPU stage at a time; two processes on the 4 
 into shared system RAM and both slow down several times.
 
 ## The application
+
+With a window instead of the command prompt: `gui.bat` (a Tauri app; the first start builds it, see
+[`gui/README.md`](gui/README.md)). Choose an image, the demo scene, a video or the webcam, press Run, and the
+marked image with the objects per material and the purity appears in the window.
+
+From the command prompt:
 
 ```bat
 run.bat                 :: menu
@@ -79,6 +85,8 @@ options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 |---|---|
 | [`reports/dashboard.html`](reports/dashboard.html) | **Metric dashboard**: the acceptance targets with their status and the headline numbers of every stage, in one page (open it in a browser) |
 | [`docs/REPORT.md`](docs/REPORT.md) | **The technical report**: summary, acceptance tests with measured values, every model and experiment, evaluation, robustness, responsible use, go / no-go recommendation |
+| [`docs/PRESENTATION.md`](docs/PRESENTATION.md) | Content of the final presentation: 16 slides with figures and speaker notes |
+| [`demo/DEMO_PLAN.md`](demo/DEMO_PLAN.md) | Plan and shot list for the demonstration video |
 | [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) | Model card of the deployed detector and forecaster, with the other trained models |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing, running, reading the window and the output files, training again, troubleshooting |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Language decision, hardware assessment, measured feasibility, model designs, architecture, automation, data preparation, evaluation plan, open gaps |

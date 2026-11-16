@@ -49,6 +49,28 @@ compiled.
 
 ## 4. Running the application
 
+### 4.0 With the graphical interface
+
+```bat
+gui.bat
+```
+
+opens a window (the first start builds it, about 5 to 10 minutes; see `gui/README.md`):
+
+1. **Choose what to look at:** one image, the demo scene, a video file, a folder of frames, or the
+   webcam. For an image or a video, press **Browse...** or paste the path.
+2. **Options:** the target stream whose purity is measured, whether to show the live video window,
+   and whether to run on the CPU.
+3. **Run.** The image appears on the right with every detected object marked (material, track number,
+   score), with the objects per material and the purity. For a video, the summary and the busiest
+   annotated frame appear when the run ends; **Open video** plays the whole annotated video. **Stop**
+   ends a run; the log of the run is at the bottom.
+
+The buttons at the top open the metric dashboard and the outputs folder. The GUI runs the same program
+as `run.bat` below, so everything in sections 4.1 and 5 applies to it.
+
+### 4.0.1 From the command prompt
+
 ```bat
 run.bat
 ```
@@ -60,19 +82,23 @@ can also be started directly:
 |---|---|
 | `run.bat demo` | processes a SortWaste test scene (39 s of belt) and saves the result; with `--show` it also plays in a window |
 | `run.bat video PATH` | processes a video file or a folder of frames; add `--show` to watch |
-| `run.bat image PATH` | processes one image |
+| `run.bat image PATH` | processes one image and saves the result; add `--show` to see it in a window (the menu always shows it; close the window or press `q` to finish). The bar gives the purity of the image and the objects in it |
 | `run.bat camera` | the webcam, live in a window; press `q` or close the window to stop |
 
 Options for every mode:
 
 | Option | Effect |
 |---|---|
-| `--show` | show the processed frames in a window while they are processed (camera mode always does) |
+| `--show` | show the result in a window: frames while they are processed, or the processed image until the window is closed (camera mode and the menu always show it) |
 | `--cpu` | run on the CPU even if a GPU is present |
 | `--precision fp32` | full precision on the GPU (default `fp16`; on this laptop `fp32` was faster) |
 | `--target STREAM` | the stream whose purity is measured: `plastic` (default), `pet`, `cardboard`, `metal`, `cartons` |
 | `--limit N` | stop after N frames |
 | `--index N` | which camera (camera mode) |
+
+**Paths with spaces:** on the command line put them in quotes (`run.bat image "C:\my imageselt.png"`). In the
+menu, type or paste the path as it is; a path pasted with "Copy as path" or dragged into the window, in
+quotes, works too.
 
 **A folder of frames** is read in the order of the file names, so the names must sort in frame order
 (`frame_0001.jpg`, `frame_0002.jpg`, ... works; `frame_1`, `frame_2`, ... `frame_10` does not).
@@ -123,7 +149,7 @@ train.bat help         :: every stage with its run time and outputs
 train.bat detect       :: one stage
 train.bat qc --force   :: run a finished stage again
 train.bat smoke        :: every stage on a small subset, to check the installation (about 15 minutes)
-test.bat               :: all 263 tests (about a minute)
+test.bat               :: all 265 tests (about a minute)
 ```
 
 | Stage | Makes | Time on the development laptop |
