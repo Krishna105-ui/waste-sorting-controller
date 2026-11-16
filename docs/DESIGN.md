@@ -546,8 +546,9 @@ The final report ends with an evidence-based go / no-go recommendation built fro
 - Broad claims about temporal behaviour: two videos from one facility.
 
 ### Open questions for the student
-1. Is this an individual project or a team? (The contribution record depends on it.)
-2. What is the submission date? (The roadmap dates are indicative.)
+1. Is this an individual project or a team? (The contribution record depends on it.) *Answered
+   2026-11-16: individual.*
+2. What is the submission date? (The roadmap dates are indicative.) *Answered 2026-11-16: 2026-11-21.*
 3. May the redundant archives (22 GB) be deleted?
 4. SortWaste has no stated licence: is the repository going to be public? If so, the sample sheet
    with SortWaste frames should be removed, or the authors asked.

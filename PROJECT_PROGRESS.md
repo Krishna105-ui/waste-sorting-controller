@@ -308,10 +308,10 @@ prepared SortWaste frames).
 |---|---|
 | SortWaste publishes no licence; check sheets and several report figures show SortWaste crops | decision whether the repository will be public; possibly an email to the authors |
 | ZeroWaste licence statements conflict (CC BY-NC 4.0 vs CC BY 4.0) | none; treated as non-commercial |
-| ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it |
+| ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it (`docs/REPORT.md` does not cite it) |
+| The SortWaste published baselines (0.57 to 0.59 mAP@0.5), recorded at the design stage, are cited in `docs/REPORT.md` 1.3 | check the figure against the SortWaste paper before submission |
 | RAM is nearly full during normal use | close browser and chat apps during long runs |
 | 22 GB of redundant archives next to the project | decision whether to delete them |
-| Individual or team project; submission date | the student |
 
 Resolved: the ImageNet weights (95 MB) were downloaded and the week 4-6 GPU runs approved
 (2026-11-14). Python: the student confirmed again on 2026-11-15 that it is permitted and will not
@@ -324,7 +324,8 @@ points): the student's decision of 2026-11-14 (T-01). The headless OpenCV build 
 replacement: the application shows video in a Tkinter window (`docs/DESIGN.md` 4.1). D-02, `vae`,
 `evaluate` and `robustness` ran on 2026-11-15 and 16. Thresholds of the application: the single
 threshold 0.7, not the per-class thresholds (the student's decision of 2026-11-16, Q-02). The
-belt-motion tracker (e): approved and built on 2026-11-16 (Q-02).
+belt-motion tracker (e): approved and built on 2026-11-16 (Q-02). The project is individual and is
+submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md` were indicative.
 
 ## Deliverables (the 24 items of the brief)
 
@@ -347,7 +348,7 @@ belt-motion tracker (e): approved and built on 2026-11-16 (Q-02).
 | 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; each model documented in its report; model card in week 8 |
-| 18 | Technical report | pending (the generated reports and the experiment log are its raw material) |
+| 18 | Technical report | partially implemented: `docs/REPORT.md`, chapter plan mapped to the rubric; chapters 1 (problem, stakeholders, acceptance tests with measured values), 2 (data and governance), 3 (fundamentals and tensor mathematics) and 4 (optimization, learning rules, controlled experiments) written 2026-11-16; chapters 5 to 13 and the summary to come |
 | 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
 | 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
 | 21 | Demonstration instructions | partially implemented: `README.md` section "The application"; demo plan in week 8 |

@@ -6,7 +6,8 @@ file, and each week adds its stage(s) to `train.bat`, so the whole pipeline stay
 Revised 2026-11-13 for the switch from C++ to Python (`docs/DESIGN.md`, section 0). The weekly
 content is unchanged; the toolchain work of week 1 is gone and "LibTorch C++" became "PyTorch".
 
-Dates are indicative (work started 2026-11-12); shift them to the real submission date.
+Dates are indicative (work started 2026-11-12). The real submission date is **2026-11-21** (the student,
+2026-11-16): the work of weeks 1 to 7 was done by 2026-11-16, and week 8 runs from 2026-11-16 to 20.
 Requirement IDs refer to `REQUIREMENTS_TRACEABILITY.md`. Training-time figures are estimates derived
 from the GPU probe (`reports/hardware/`); they will be replaced by measured times as stages run.
 
