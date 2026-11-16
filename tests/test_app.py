@@ -67,6 +67,25 @@ class ApplicationTest(unittest.TestCase):
                 self.assertEqual(pipe.draw(img, r).shape, img.shape)
         self.assertEqual(pipe.frame_index, 3)
 
+    def test_camera_mode_states_its_limits_before_opening_the_camera(self):
+        import contextlib
+        import io
+        from unittest import mock
+        from wsc.app import __main__ as app
+
+        class NoCamera:
+            def __init__(self, index):
+                pass
+
+            def isOpened(self):
+                return False
+
+        out = io.StringIO()
+        with mock.patch.object(app.cv2, "VideoCapture", NoCamera), contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit):
+                app.main(["camera", "--cpu", "--detect-dir", str(DETECT)])
+        self.assertIn(app.CAMERA_NOTE, out.getvalue())          # shown even when no camera can be opened
+
     def test_video_outputs(self):
         tmp = Path(tempfile.mkdtemp())
         try:

@@ -26,6 +26,10 @@ import numpy as np
 import torch
 
 from ..core import REPO, read_json, to_jsonable
+
+CAMERA_NOTE = ("[app] NOTE: the models were trained on two industrial conveyor belts filmed from above. On anything "
+               "else (a desk under a webcam, say) most detections will be wrong: this mode shows the chain working, "
+               "not a validated measurement. Count purity is an image-based proxy, never mass purity.")
 from ..quality_control.tracker import motion_text
 from .pipeline import Pipeline
 
@@ -206,6 +210,7 @@ def main(argv=None):
         run_stream(pipe, frames, fps, total, out_dir("video", args.path), args.show, "Waste sorting: video", args.limit)
         return 0
     if args.mode == "camera":
+        print(CAMERA_NOTE, flush=True)
         cap = cv2.VideoCapture(args.index)
         if not cap.isOpened():
             raise SystemExit(f"camera {args.index} cannot be opened")

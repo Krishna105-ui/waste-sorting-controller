@@ -84,7 +84,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01, Q-02 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 254, all passing, none skipped | `tests/` (27 files) | `test.bat` (1 min) |
+| Unit tests: 255, all passing, none skipped | `tests/` (27 files) | `test.bat` (1 min) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02 | |
 
@@ -200,7 +200,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 254 unit tests | all passed (2026-11-16, 21:34), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 255 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
 | ... stage `qc` (14 + 5 tests) | the detection filter, motion tracking, the belt shift (common shift against entering and leaving objects, median refinement, fallback to the last shift) and the belt tracker (objects that move more than their size, missed frames), windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
@@ -308,7 +308,7 @@ prepared SortWaste frames).
 |---|---|
 | SortWaste publishes no licence; check sheets and several report figures show SortWaste crops | decision whether the repository will be public; possibly an email to the authors |
 | ZeroWaste licence statements conflict (CC BY-NC 4.0 vs CC BY 4.0) | none; treated as non-commercial |
-| ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it (`docs/REPORT.md` does not cite it) |
+| ZeroWaste "paper line" context is from memory of the paper | re-read the paper before the report cites it (`docs/REPORT.md` does not cite it; the generated `reports/robustness/` section 3 does) |
 | The SortWaste published baselines (0.57 to 0.59 mAP@0.5), recorded at the design stage, are cited in `docs/REPORT.md` 1.3 | check the figure against the SortWaste paper before submission |
 | RAM is nearly full during normal use | close browser and chat apps during long runs |
 | 22 GB of redundant archives next to the project | decision whether to delete them |
@@ -331,11 +331,11 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 254 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 255 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (254 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (255 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
@@ -348,7 +348,7 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 | 15 | Confusion matrices and metric visualizations | partially implemented: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); metric dashboard in week 8 |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | partially implemented: designs in `docs/DESIGN.md` section 3; each model documented in its report; model card in week 8 |
-| 18 | Technical report | partially implemented: `docs/REPORT.md`, chapter plan mapped to the rubric; chapters 1 (problem, stakeholders, acceptance tests with measured values), 2 (data and governance), 3 (fundamentals and tensor mathematics), 4 (optimization, learning rules, controlled experiments), 5 (classification, convolution, detection, segmentation), 6 (LSTM monitor, conditional VAE, rare-class study), 7 (quality controller and application) and 8 (whole-system evaluation) written 2026-11-16; chapters 9 to 13 and the summary to come |
+| 18 | Technical report | partially implemented: `docs/REPORT.md`, chapter plan mapped to the rubric; chapters 1 (problem, stakeholders, acceptance tests with measured values), 2 (data and governance), 3 (fundamentals and tensor mathematics), 4 (optimization, learning rules, controlled experiments), 5 (classification, convolution, detection, segmentation), 6 (LSTM monitor, conditional VAE, rare-class study), 7 (quality controller and application), 8 (whole-system evaluation), 9 (robustness and error analysis) and 10 (responsible use) written 2026-11-16; chapters 11 to 13 and the summary to come |
 | 19 | Architecture diagram | partially implemented: design diagram plus the as-built module table (`docs/DESIGN.md` 4.1); final diagram in week 8 |
 | 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
 | 21 | Demonstration instructions | partially implemented: `README.md` section "The application"; demo plan in week 8 |

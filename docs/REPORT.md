@@ -21,8 +21,8 @@ choices were made on validation data; the test split was scored once, afterwards
 | 6. Sequence and generative models | RNN/LSTM plus VAE/GAN (15%) | CT7a-b, U5.1-U5.2, P9a-b | written |
 | 7. The quality controller and the application | software engineering, testing, performance, usability (10%) | P7a, CT9e | written |
 | 8. Evaluation of the whole system | software engineering, testing, performance, usability (10%) | P10a, CT9g | written |
-| 9. Robustness and error analysis | report, reproducibility, responsible use (10%) | P10b, CT8f | to be written |
-| 10. Responsible use and limits | report, reproducibility, responsible use (10%) | P10c | to be written |
+| 9. Robustness and error analysis | report, reproducibility, responsible use (10%) | P10b, CT8f | written |
+| 10. Responsible use and limits | report, reproducibility, responsible use (10%) | P10c | written |
 | 11. Deployment recommendation (go / no-go) | industry readiness (acceptance criterion) | MA4 | to be written |
 | 12. Alternatives not built: GANs, transformers, C/C++ libraries | breadth (Unit V) | U5.3, U5.4 | to be written |
 | 13. Engineering and reproducibility | software engineering; reproducibility | CT9a-d, CT9f, S1-S4 | to be written |
@@ -843,8 +843,9 @@ window purity, the forecast and the objects counted; a red banner shows an activ
 second and counts 160 of its 174 annotated objects (the stage `evaluate`, reading the same frames as
 JPEGs instead of an MP4, counts 161); in the window it plays at 12.7 frames per second and closes by
 itself; image and video modes write their outputs. The camera mode was not tried: it needs a webcam
-over a belt, and on anything else (a desk under a webcam) the detections will mostly be wrong, as
-the application's command-line help says (`python -m wsc.app --help`).
+over a belt, and on anything else (a desk under a webcam) the detections will mostly be wrong. The
+application prints that warning when the camera mode starts (unit-tested), and its command-line help
+says the same.
 
 **Tests of the chain.** `tests/test_app.py` runs the chain on real frames of two sizes and checks the
 video outputs and the label drawing; `tests/test_qc_stage.py` checks the detection filter, the belt
@@ -943,3 +944,183 @@ F1 (`reports/classify/`), the detectors' per-class AP and precision-recall curve
 detector's class confusion on test (`reports/robustness/`, chapter 9). A metric dashboard that
 collects the headline numbers of every stage in one page (`reports/dashboard.html`) is the last
 piece of week 8.
+
+---
+
+## 9. Robustness and error analysis
+
+Stage `robustness` (R-01, `configs/robustness.yaml`, 4 minutes; `reports/robustness/`). Test splits
+only; nothing is chosen from them.
+
+### 9.1 Image corruptions
+
+Each corruption is applied to the full frame before the detector shrinks it, and to the classifier's
+128x128 crops at their own size (so a blur of the same sigma is stronger, relative to the object, for
+the classifier).
+
+| Condition | Detector mAP@0.5 (clean 0.455) | Classifier macro-F1 (clean 0.655) |
+|---|---|---|
+| brightness x0.5 / x1.5 | 0.406 / 0.362 | 0.616 / 0.504 |
+| blur sigma 1.5 / 3.0 | 0.369 / **0.179** | 0.464 / **0.184** |
+| Gaussian noise sigma 8 / 16 | 0.452 / 0.401 | 0.471 / 0.206 |
+| JPEG quality 30 / 10 | 0.436 / 0.291 | 0.570 / 0.354 |
+
+- **Blur is the largest risk** for both networks: at sigma 3 the detector loses 61% of its mAP. On a
+  belt, blur comes from a dirty or misted lens, a camera knocked out of focus, or motion blur at
+  higher belt speed with a long exposure.
+- **Strong JPEG compression** is the second risk; moderate compression (quality 30) costs the
+  detector little (0.455 to 0.436).
+- **Over-exposure hurts more than under-exposure**: brightness x1.5 costs the detector about twice
+  and the classifier about four times what x0.5 does. A likely reason, not measured: bright white and
+  transparent plastic saturates, and its texture is what separates the plastic classes.
+- **Noise** hardly affects the detector but costs the classifier much. Likely reason: the detector's
+  frames are shrunk after the noise is added, which averages part of it away, while the classifier's
+  crops keep all of it.
+
+The corruptions are synthetic and uniform over the frame; real faults (a smear on the lens, glare
+on wet plastic, motion blur along the belt) are patchier.
+
+![Detector and classifier under corruptions](../reports/robustness/robustness_conditions.png)
+
+### 9.2 Another plant
+
+The detector was trained on SortWaste only. Run on ZeroWaste-f, a different plant with a different
+belt, camera, lighting and object mix, with both label sets folded into the coarse streams they share
+(plastic, cardboard, metal; `ecal` left out because ZeroWaste-f has no counterpart):
+
+| Test frames | Coarse mAP@0.5 | AP@0.5 plastic / cardboard / metal |
+|---|---|---|
+| SortWaste, the plant it was trained on | 0.323 | 0.733 / 0.038 / 0.198 |
+| ZeroWaste-f, another plant | **0.057** | 0.074 / 0.069 / 0.029 |
+
+The detector does not carry to another line. Moving it to a new plant means collecting and labelling
+footage of that plant and training again; this one pair of plants cannot say how much footage that
+takes.
+
+### 9.3 Where the detector fails on its own plant
+
+At the deployed score threshold (0.7), on clean test frames:
+
+**Size.** Recall is 0.369 for medium objects (32 to 96 px across) and 0.524 for large ones; there are
+almost no small objects in this footage.
+
+**Classes.** Which class each annotated object is taken for (% of the row; rest of the row: other classes):
+
+| Annotated class (boxes) | taken for its own class | missed | most common confusion |
+|---|---|---|---|
+| `pet` (2,722) | 64% | 31% | `mixed_plastic_soft` 3% |
+| `ecal` (3,026) | 53% | 41% | `pead` 5% |
+| `pet_oleo` (132) | 52% | 38% | `mixed_plastic_soft`, `ecal` 4% each |
+| `mixed_plastic_rigid` (1,230) | 39% | 47% | `pet` 6% |
+| `pead` (3,269) | 37% | 48% | `ecal` 7% |
+| `mixed_plastic_soft` (1,817) | 20% | 57% | `ecal`, `mixed_plastic_rigid` 8% each |
+| `cardboard` (207) | 7% | **70%** | `pead` 14% |
+| `metal` (215) | **3%** | **62%** | **`ecal` 26%** |
+
+- Most errors are **misses, not confusions**: at 0.7 the detector keeps only confident boxes. The
+  lower threshold would find more objects but loses the due alerts (section 8.4); that is the trade
+  the student decided.
+- **Metal is mostly missed or taken for a liquid-food carton** (`ecal`, 26%); plausibly because
+  crushed cans and cartons share size, shape and printed surfaces (not measured). Even at the threshold that is best for
+  metal on test, an optimistic bound, its F1 is only 0.279 (`reports/detect/` section 3). This is why
+  the chain counts 1 of 16 metal objects (chapter 7).
+- 564 detections in 776 frames overlap no annotated object. Some are real objects the annotators
+  left out or interpolated imprecisely (section 9.4); the data cannot tell how many.
+
+**Clutter.** The test frames with the most misses are consecutive frames of one dense pile, where
+objects lie on top of each other and are partly hidden: in frame `0008_2425` 22 of 27 objects are
+missed. A single camera above the belt cannot see a buried object; this is a limit of the setup,
+not only of the model.
+
+![The test frame with the most missed objects](../reports/robustness/failure_0008_2425_5.jpg)
+
+### 9.4 Errors in the labels
+
+Some error is in the reference itself:
+- 41% of SortWaste boxes were interpolated by the annotation tool between hand-drawn keyframes and
+  are less exact; strict-IoU scores (mAP@0.75 and above) are capped by them.
+- The same ZeroWaste-f picture annotated twice disagreed: 10 against 12 objects for one frame, 9
+  against 4 for another (dataset card 4.4).
+- The labels are annotators' visual judgements of material; whether a crumpled object is
+  `mixed_plastic_soft` or `pead` is not always decidable from a picture.
+
+### 9.5 How the errors reach the operator
+
+| Error | Effect on the controller's output | Measured |
+|---|---|---|
+| objects missed at the 0.7 threshold | too few objects counted; purity read 3.2 points low | 212 of 839 test objects missed by the chain |
+| metal and cardboard missed or confused | contaminants not counted: the alert relies on the frequent contaminant, `ecal` | metal 1 of 16, cardboard 7 of 14 counted |
+| purity read low | false contamination alerts | 6 false against 4 due in 140 s of test footage |
+| detections of nothing | tracks counted that are no object | 64 of 713 counted tracks |
+| an object counted twice | over-count | 22 |
+
+Chapter 10 turns these into limits of use; chapter 11 weighs them.
+
+---
+
+## 10. Responsible use and limits
+
+### 10.1 What the outputs mean, and what they must not be used for
+
+| Output | It is | It is not |
+|---|---|---|
+| count purity | the share of target-stream objects among the objects seen, from images | **mass purity**, the figure bale grades and contracts use; a bale must never be graded or priced on it |
+| class label | the apparent material, as annotators judged it from pictures | a statement that the object is recyclable, which depends on dirt, local rules and markets |
+| contamination alert | a rule over the detected classes (contaminant share above 35% in a 5 s window) | an event judged by a person: no human-labelled contamination exists in either dataset to validate it against |
+| objects counted | each tracked object once | an inventory: buried and missed objects are not in it |
+
+### 10.2 Where it must not be trusted
+
+- **On another belt, camera or plant** without new labelled footage and retraining: the detector's
+  coarse mAP fell from 0.323 to 0.057 on a second plant (section 9.2).
+- **With a blurred, misted or dirty lens**, or with heavy compression: mAP falls to 0.179 at blur
+  sigma 3 (section 9.1).
+- **For metal and cardboard**: at the deployed setting, 1 of 16 metal and 7 of 14 cardboard test
+  objects are counted. A stream contaminated only by metal could pass without an alert.
+- **In dense piles**: a camera above the belt does not see buried objects.
+- **The webcam mode** demonstrates the software, not a measurement; the application says so when it
+  starts.
+
+### 10.3 Who could be affected, and how
+
+| Who | Risk | Mitigation built in or required |
+|---|---|---|
+| Line operators | **Alarm fatigue**: about 2.6 false alerts per minute of footage teach people to ignore the banner, including when it is right | treat an alert as a prompt to look, not a command; tune the alert limit on the plant's own labelled footage; log alerts and their outcomes |
+| Quality managers and buyers | **False reassurance**: a clean reading while metal passes unseen | no grading or pricing on count purity; keep the manual sampling the plant already does; use the system to decide *when* to sample |
+| Plant workers | **Privacy**: a camera over a belt can capture hands, faces and documents in the waste | frame the camera on the belt only; keep footage only as long as the quality record needs; no person is detected or identified by the system |
+| People whose waste is sorted | **Personal information** printed on packaging and letters | frames are not published; the repository holds no dataset frames beyond a few sample sheets |
+| Sorting staff | the system **replacing judgement** it cannot make | it is a monitoring aid for quality control, not a sorter: it moves nothing and decides nothing on its own |
+
+### 10.4 Data, licences and commercial use
+
+The detector, the classifiers, the LSTM and the VAE were trained on SortWaste, whose data has no
+stated licence; the segmentation model was trained on ZeroWaste-f, licensed for non-commercial use
+only (CC BY-NC 4.0 in the dataset's README). The trained weights are
+therefore fit for this coursework, not for commercial deployment: a plant using the system would
+need its own footage, labelled and licensed for that use, or the dataset authors' permission. Neither
+dataset is in the repository.
+
+### 10.5 Safeguards in the system
+
+- Every threshold and setting comes from a stage that chose it on validation data; the application
+  never re-decides one, and every choice is re-derived by an artifact test (chapter 13).
+- Every run records what it saw: per-frame and per-detection CSV files and a summary, so an alert or
+  a reading can be traced back to the boxes behind it.
+- The outputs name count purity as an image-based proxy; the camera mode states its limits at start.
+- The report states every number with its test split, its uncertainty where it could be measured,
+  and the cases where a result did not hold (D-02, V-02) or a first claim had to be corrected
+  (problems 13, 16, 22 and 23 of `PROJECT_PROGRESS.md`).
+
+### 10.6 Conditions for responsible use
+
+Before the controller informs any decision at a real plant:
+
+1. Collect and label footage of that plant's belt, camera and lighting; retrain and re-validate the
+   detector, the thresholds and the tracker on it.
+2. Have people label real contamination events on that footage and measure the alerts against them,
+   not only against the rule on the annotations.
+3. Raise metal and cardboard recall (more examples of them, or a camera and lighting that show
+   metal's sheen) before relying on the system for those contaminants.
+4. Keep a person in the loop for every alert; record alerts and what was found.
+5. Watch for drift: the share of frames in alert and the objects per minute, compared week by week.
+6. Never report count purity as mass purity.
