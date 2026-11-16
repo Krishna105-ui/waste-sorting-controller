@@ -85,6 +85,7 @@ options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 |---|---|
 | [`reports/dashboard.html`](reports/dashboard.html) | **Metric dashboard**: the acceptance targets with their status and the headline numbers of every stage, in one page (open it in a browser) |
 | [`docs/REPORT.md`](docs/REPORT.md) | **The technical report**: summary, acceptance tests with measured values, every model and experiment, evaluation, robustness, responsible use, go / no-go recommendation |
+| [`docs/CONTRIBUTION.md`](docs/CONTRIBUTION.md) | Individual contribution record, with the declaration of AI assistance |
 | [`docs/PRESENTATION.md`](docs/PRESENTATION.md) | Content of the final presentation: 16 slides with figures and speaker notes |
 | [`demo/DEMO_PLAN.md`](demo/DEMO_PLAN.md) | Plan and shot list for the demonstration video |
 | [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) | Model card of the deployed detector and forecaster, with the other trained models |

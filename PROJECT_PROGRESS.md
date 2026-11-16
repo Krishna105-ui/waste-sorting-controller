@@ -362,7 +362,7 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 | 19 | Architecture diagram | **completed** (2026-11-16): `docs/DESIGN.md` section 4, as built: the stage pipeline, the application chain and the package imports (Mermaid; render on GitHub or in a Markdown viewer with Mermaid) |
 | 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
 | 21 | Demonstration instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` (every mode, the window, the outputs) and `demo/DEMO_PLAN.md` (preparation, a 13-shot list of about 7 minutes with what to say, what not to do); the video itself is recorded by the student |
-| 22 | Individual contribution record | pending |
+| 22 | Individual contribution record | partially implemented: `docs/CONTRIBUTION.md` drafted 2026-11-17 (how the work was done, with the AI assistant's role stated plainly; the student's recorded decisions with sources); sections 3 (the student's own account) and 4 (the declaration of AI assistance) await the student |
 | 23 | Reproducibility instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` sections 2, 3 and 6, `docs/REPORT.md` 13.3; seeds, pinned `requirements.txt`, `setup.bat`, `train.bat`, `test.bat` |
 | 24 | Final presentation content | **completed** as content (2026-11-16): `docs/PRESENTATION.md`, 16 slides with on-slide text, the figure for each from the repository, and speaker notes |
 

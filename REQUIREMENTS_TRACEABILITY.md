@@ -11,7 +11,7 @@ Status values: **DONE** (implemented and verified by a run), **PARTIAL**, **PLAN
 Paths that do not exist yet are the planned locations from `docs/DESIGN.md`.
 
 Last updated: 2026-11-16, 21:40 (weeks 1 to 7 done; every pipeline stage has run in full; `run.bat` tried with the trained models; week 8 documents pending).
-Of 68 rows: 57 DONE, 9 PARTIAL, 1 PLANNED, 1 DEVIATION (L1, accepted by the student); counted from the status column on 2026-11-16 (the earlier header count was out of date).
+Of 68 rows: 57 DONE, 10 PARTIAL, 0 PLANNED, 1 DEVIATION (L1, accepted by the student); counted from the status column on 2026-11-16 (the earlier header count was out of date).
 
 ## 0. Deviation from the compendium
 
@@ -53,7 +53,7 @@ Of 68 rows: 57 DONE, 9 PARTIAL, 1 PLANNED, 1 DEVIATION (L1, accepted by the stud
 | CT10c | Experiment log | `experiments/` + `docs/EXPERIMENT_LOG.md` |  |  | 2+ | PARTIAL (`docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02; one folder per run in `experiments/`; week 8 entries follow) |
 | CT10d | Metric dashboard | `tools/build_dashboard.py` -> `reports/dashboard.html` (stage `dashboard`; targets in `configs/acceptance.yaml`) | `tests/test_dashboard.py`: helpers on hand-made rows; the page's embedded values equal the stored results; targets and status follow the configuration and the stage reports | the dashboard itself | 8 | **DONE** (2026-11-16: acceptance targets with status, every stage's headline numbers, bar charts with table views, links to every report and figure; works offline) |
 | CT10e | Demonstration video | recorded by the student from `run.bat`; shot list in `demo/DEMO_PLAN.md` | | | 8 | PARTIAL (2026-11-16: `demo/DEMO_PLAN.md` holds the preparation checklist and a 13-shot list of about 7 minutes; the student records the video) |
-| CT10f | Individual contribution record | `docs/CONTRIBUTION.md` | | | 8 | PLANNED |
+| CT10f | Individual contribution record | `docs/CONTRIBUTION.md` | | | 8 | PARTIAL (2026-11-17: drafted from the project's records; the student's own account and the declaration of AI assistance are still to be written by the student) |
 
 ## B. Syllabus coverage (mandatory evidence in every project)
 
