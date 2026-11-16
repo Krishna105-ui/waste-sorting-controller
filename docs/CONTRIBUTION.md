@@ -24,7 +24,7 @@ working in the student's repository on the student's laptop, under the student's
   in their own window, tried the application and reported the defects they found, and asked for the
   graphical interface.
 
-Every number in the documents comes from a file a pipeline stage wrote, and 265 automated tests
+Every number in the documents comes from a file a pipeline stage wrote, and 269 automated tests
 check the code and re-derive every stored choice and result (`test.bat`).
 
 ## 2. Decisions and actions of the student recorded in the project

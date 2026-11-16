@@ -52,7 +52,7 @@ operator when to take a manual sample, after retraining on that plant's own foot
 checked against human-labelled contamination events.
 
 **How the evidence was produced.** Every model and setting was chosen on validation data, under a
-decision rule written down before its run; the test split was scored once, afterwards. 265 tests,
+decision rule written down before its run; the test split was scored once, afterwards. 269 tests,
 run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
 the stored numbers. Results that did not hold, and first claims that had to be corrected, are
 reported with the rest.
@@ -1302,7 +1302,7 @@ is still the project's own code, trained and evaluated here.
 | `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app` (PyTorch) | 52 modules, 5,348 lines |
 | `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe and the dashboard | 28 scripts, 10,884 lines |
 | `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 13 files |
-| `tests/` | `unittest` modules, run by `test.bat` | 28 files, 265 tests |
+| `tests/` | `unittest` modules, run by `test.bat` | 29 files, 269 tests |
 | `gui/` | the graphical front end: a Tauri app (`src-tauri/`, Rust) and its page (`ui/`), started by `gui.bat` | 314 lines of Rust with 3 unit tests, 373 lines of HTML, CSS and JavaScript |
 | `docs/` | design, dataset card, experiment log, roadmap, this report | |
 | `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
@@ -1335,8 +1335,9 @@ flowchart LR
 |---|---|
 | `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
 | `train.bat` | runs the 13 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
-| `test.bat` | runs the 265 tests (about a minute) |
-| `run.bat` | starts the application (chapter 7) |
+| `test.bat` | runs the 269 tests (about a minute) |
+| `run.bat`, `gui.bat` | start the application from the command prompt or in a window (chapter 7) |
+| `package.bat` | builds the submission zip: the repository with its history, every trained weight file, the demo video and the GUI program |
 
 Every training stage resumes inside itself: an interrupted run continues from its last finished
 epoch, from checkpoints written to a temporary file and then renamed, so a checkpoint is never half
@@ -1365,7 +1366,7 @@ segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
 
 ### 13.4 Testing
 
-The 265 tests are of two kinds:
+The 269 tests are of two kinds:
 - **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
   optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
   assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against

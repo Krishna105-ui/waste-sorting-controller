@@ -436,7 +436,7 @@ standard library, because the installed OpenCV build is headless (section 1.3); 
 
 ```text
 WasteSortingController/
-  setup.bat  train.bat  run.bat  test.bat  gui.bat   batch entry points (section 5)
+  setup.bat  train.bat  run.bat  test.bat  gui.bat  package.bat   batch entry points (section 5)
   requirements.txt                              pinned Python packages
   configs/          one YAML file per stage, streams.yaml, acceptance.yaml
   wsc/              the project's Python package (section 4.1)
@@ -473,6 +473,7 @@ WasteSortingController/
 | `test.bat` | Runs every unit test and artifact test. Artifact tests of a stage are skipped, with a message, until the stage has run. |
 | `train.bat` | Runs the 13 pipeline stages in order: `audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`. No argument: every stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes). Optional stages, run only when named: `smoke` (every stage on a small subset, about 15 minutes) and `probe` (GPU feasibility, 25 minutes). |
 | `run.bat` | Starts the application: a menu, or the modes `demo`, `video`, `image`, `camera` directly (`docs/USER_GUIDE.md`). |
+| `package.bat` | Builds the submission zip (`dist/`): every tracked file, the Git history, every trained weight file, the demo video and the built GUI, with a manifest; refuses to run with uncommitted changes. |
 | `gui.bat` | Starts the graphical front end (`gui/`, a Tauri app); builds it first with `cargo` if it is missing. It runs the same Python application as `run.bat` and shows its results. |
 
 There is no build step: the project is pure Python.

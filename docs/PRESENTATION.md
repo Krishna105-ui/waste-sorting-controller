@@ -218,7 +218,7 @@ model.
 
 **On the slide:**
 - Everything through batch files: `setup.bat`, `train.bat`, `run.bat`, `test.bat`
-- 265 tests: hand-computed unit tests, and artifact tests that re-derive every stored choice and result
+- 269 tests: hand-computed unit tests, and artifact tests that re-derive every stored choice and result
 - Decision rules written down before each run; the test split never used to choose
 - About 10.5 GPU hours of training on one laptop; seeds and versions pinned
 

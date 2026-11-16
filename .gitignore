@@ -50,3 +50,6 @@ models/qc/detections_*.npz
 gui/src-tauri/target/
 gui/src-tauri/gen/
 gui/WasteSortingGUI.exe
+
+# The submission zip (package.bat).
+dist/
