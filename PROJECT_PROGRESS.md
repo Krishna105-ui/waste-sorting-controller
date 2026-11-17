@@ -1,7 +1,7 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-17, 20:40. On the student's request of 2026-11-17: a **live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`) with CSV and PDF exports, **Grad-CAM explanations** tested by a deletion test (new stage `explain`, X-01), and a dark professional look; the GUI opens the dashboard in its own window. All seven pages checked in screenshots with a real demo run; 325 tests pass with none skipped. Not yet committed: waiting for the student's go-ahead. No decision is open.
+Last updated: 2026-11-17, 21:15. On the student's request of 2026-11-17: a **live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`) with CSV and PDF exports, **Grad-CAM explanations** tested by a deletion test (new stage `explain`, X-01), and a dark professional look; the GUI opens the dashboard in its own window. All seven pages checked in screenshots with a real demo run. Committed (`9437abf`, the packager fix `5d190b2`); the final checks planned for 20 Nov were run on the 17th at the student's request: `train.bat smoke` passed and 325 tests pass with none skipped; the submission zip is rebuilt from the commit that records this. No decision is open.
 
 ## Current phase
 
@@ -233,6 +233,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 | ... segmentation, sequence, VAE, quality control, application | Dice, mIoU, area purity by hand; per-image mask loss equals the batched formula; hand-written LSTM and RNN steps equal PyTorch's; KL by hand; bounded log-variance keeps the VAE loss finite; tracker and purity windows by hand; the application chain on real frames of two sizes |
 | ... stored results of weeks 4 to 8 | selection used validation only and the test split is read after it; kept epochs re-derived from the run files; the stored weights reproduce the reported scores; semantic scores from the stored confusion matrices; latency percentiles from the stored latencies; every "met / not met" sentence and every written reading against its number |
 | `train.bat`, all eleven stages; `train.bat smoke` | passed (the full stages on 2026-11-14 to 16) |
+| `train.bat smoke` and `test.bat`, the final check (2026-11-17, 20:57 to 21:09, at the student's request; brought forward from 20 Nov) | passed. Smoke: exit code 0 in 10.5 minutes, every step of every stage on its small subset, including `explain` (2.3 min); no traceback (the `nan` purity errors are the smoke detector, trained on 40 images, finding nothing, as before). Then `test.bat`: 325 tests, OK, none skipped. Run in its own window, logs in `logs/smoke_20261117.log` and `logs/test_20261117.log` (not in Git); no tracked file changed |
 | `run.bat` with the trained models and the Q-02 settings (2026-11-16, 21:26 to 21:28) | passed. `demo`: scene 0008-1805, 195 frames, 28.8 frames/s, 160 objects counted for 174 annotated (`evaluate` on the JPEG frames: 161; the demo reads an MP4 of them); per class within 4 of `evaluate`. `demo --show`: the Tkinter window opens, plays at 12.7 frames/s and closes by itself; same count. `image` on one test frame and `video` on the test-frame folder (60 frames, 25.0 frames/s) write their outputs. Seen in the annotated video: track ids hold from frame to frame as the belt moves; alert banner and purity bar drawn. Found: the class-coloured labels had no background, so the blue `pet` labels were hard to read on the dark belt (fixed: each label sits on a filled box of its class colour, dark or white text by contrast, kept inside the frame; 3 unit tests; demo rerun 21:32, same count); in this scene the alert is on in 90 of 195 frames against 25 by the annotations (20 shared), the single threshold's false alerts |
 | Figures inspected by eye | all 10 of the classification report; VAE samples and reconstructions; a robustness failure frame. Report sentences not supported by the data were rewritten (problems 13, 16 and 22) |
 
@@ -422,13 +423,13 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
 | 18 Nov | chapters 9 to 13 and the summary; model card; user guide (all done on the 16th) |
 | 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content (all done on the 16th) |
-| 17 Nov (added) | the student's request: live plant dashboard, Grad-CAM, the dark look (done; **commit after the student's go-ahead**); the student checks **Live dashboard** in the GUI |
-| 20 Nov | contribution record (drafted on the 17th; needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit; the submission zip (`package.bat`, written on the 17th; rebuild it after the last commit) |
+| 17 Nov (added) | the student's request: live plant dashboard, Grad-CAM, the dark look (done, committed `9437abf`); packager fix (`5d190b2`); `train.bat smoke` and `test.bat` brought forward and passed; zip rebuilt. Left for the student: check **Live dashboard** in the GUI |
+| 20 Nov | contribution record (drafted on the 17th; needs the student's own account), the student's name and roll number, review of every document, the video; after any change: `test.bat`, final commit, `package.bat` (it builds the zip from the last commit) |
 | 21 Nov | submission |
 
 The full clean rerun of every stage (about 11 GPU hours) is dropped: every stage has run in full and the
 artifact tests check the stored results against the reports; a failure late in the week could not be
-recovered. `train.bat smoke` and `test.bat` replace it on the last day.
+recovered. `train.bat smoke` and `test.bat` replace it; both passed on 2026-11-17 (see "Tests run").
 
 Submission (the student, 2026-11-16): the report stays Markdown in the repository (`docs/REPORT.md`);
 the project is handed in as a zip of the repository with **all trained weights** (about 0.7 GB of
