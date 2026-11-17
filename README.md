@@ -48,12 +48,14 @@ train.bat qc            :: quality-control settings chosen on validation: thresh
 train.bat vae           :: GPU: conditional VAE, rare-class study      -> reports\vae\                        (about 30 minutes)
 train.bat evaluate      :: the whole chain on the test scenes: speed, counting -> reports\benchmarks\         (about 1 minute)
 train.bat robustness    :: GPU: corruptions, another plant, error analysis -> reports\robustness\            (about 5 minutes)
+train.bat explain       :: GPU: Grad-CAM for the crop classifiers, deletion test, case bank
+                        ::                                             -> reports\explain\, models\explain\   (about 9 minutes)
 train.bat dashboard     :: one page with the headline numbers of every stage -> reports\dashboard.html (seconds)
 train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
 package.bat             :: the submission zip -> dist\ (repository, history, all trained weights, demo video, GUI)
-test.bat                :: all unit tests (270; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (324; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished
@@ -66,6 +68,13 @@ With a window instead of the command prompt: `gui.bat` (a Tauri app; the first s
 [`gui/README.md`](gui/README.md)). Choose an image, the demo scene, a video or the webcam, press Run, and the
 marked image with the objects per material and the purity appears in the window.
 
+**The live plant dashboard:** `dashboard.bat` (or **Live dashboard** in the GUI). A local page that
+runs the chain on the demo scene, a video, a folder of frames, the webcam or one image and shows, as
+they are measured, the objects counted, the purity and sorting efficiency, the processing speed,
+contamination alerts and LSTM forecast warnings, the run over time and every saved run, Grad-CAM
+explanations of the crop classifiers, and exports (PDF report, CSV files, annotated video). It
+listens on 127.0.0.1 only.
+
 From the command prompt:
 
 ```bat
@@ -74,9 +83,10 @@ run.bat demo --show     :: a SortWaste test scene as a video: detections, tracki
 run.bat video PATH      :: a video file or a folder of frames   -> outputs\video_...\ (annotated MP4, CSVs, summary)
 run.bat image PATH      :: one image
 run.bat camera          :: the webcam, live (works technically; the models only know two industrial belts)
+run.bat dashboard       :: the live plant dashboard in the browser (same as dashboard.bat)
 ```
 
-Trained weight files (`*.pt`) are not in Git. The application needs `models\detect\wasteyolo_r18est.pt`
+Trained weight files (`*.pt`) are not in Git. The application needs `models\detect\wasteyolo_r18\best.pt`
 and `models\lstm_det\` (about 59 MB) with the `selected.json` files; `train.bat` makes them. Details,
 options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
@@ -105,6 +115,7 @@ options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 | [`reports/qc/QC_REPORT.md`](reports/qc/QC_REPORT.md) | Generated report of the quality-control settings: thresholds, tracker diagnosis, belt tracker, forecaster on detector features |
 | [`reports/benchmarks/BENCHMARK_REPORT.md`](reports/benchmarks/BENCHMARK_REPORT.md) | Generated report of the whole chain: speed, memory, counting, forecaster |
 | [`reports/robustness/ROBUSTNESS_REPORT.md`](reports/robustness/ROBUSTNESS_REPORT.md) | Generated report of the corruption tests, the cross-plant test and the error analysis |
+| [`reports/explain/EXPLAIN_REPORT.md`](reports/explain/EXPLAIN_REPORT.md) | Generated report of the Grad-CAM stage: method, the deletion and keep tests against a random region, examples and confident errors with their heatmaps |
 | [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md) | Every experiment in the order it was run, with what was decided from it |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Eight-week plan with weekly exit checks |
 | [`REQUIREMENTS_TRACEABILITY.md`](REQUIREMENTS_TRACEABILITY.md) | Every university requirement mapped to code, test, evidence and status |

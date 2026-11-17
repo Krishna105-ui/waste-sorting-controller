@@ -4,6 +4,9 @@
 // (`python -m wsc.app <mode> ...`, the same program `run.bat` starts), streams its console output
 // into the window, and then shows what that run saved (annotated image or preview frame, counts,
 // purity) from its output folder. So the models and the numbers are exactly the evaluated ones.
+//
+// "Live dashboard" starts the project's dashboard server (`python -m wsc.dashboard`, the program
+// dashboard.bat starts) and shows its page in a second window; closing that window stops the server.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -12,7 +15,8 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::webview::DownloadEvent;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 #[cfg(windows)]
@@ -27,6 +31,16 @@ const MODES: [&str; 4] = ["demo", "image", "video", "camera"];
 /// Process id of the running Python application, so that Stop can end it.
 #[derive(Default)]
 struct Running(Mutex<Option<u32>>);
+
+/// Process id of the dashboard server the GUI started, so that closing its window can end it.
+#[derive(Default)]
+struct DashboardServer(Mutex<Option<u32>>);
+
+/// Label of the dashboard's window.
+const DASHBOARD: &str = "dashboard";
+/// The server also ends by itself once no page has asked it for anything for this long (a guard for
+/// the case that the GUI itself is killed); the page asks every 1.5 s while it is open.
+const DASHBOARD_IDLE_SECONDS: &str = "600";
 
 fn no_window(cmd: &mut Command) -> &mut Command {
     #[cfg(windows)]
@@ -257,6 +271,125 @@ async fn load_result(out_dir: String) -> Result<Loaded, String> {
     Ok(Loaded { kind: kind.into(), data, image, out_dir })
 }
 
+/// The address in the dashboard server's "[dashboard] listening on http://127.0.0.1:PORT" line. Only an
+/// address on this computer is accepted, so the window can never be pointed elsewhere.
+fn parse_listening(line: &str) -> Option<String> {
+    let marker = "listening on ";
+    let i = line.find(marker)?;
+    let url = line[i + marker.len()..].trim();
+    let port = url.strip_prefix("http://127.0.0.1:")?;
+    if port.is_empty() || !port.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(url.to_string())
+}
+
+fn kill_tree(pid: u32) {
+    let mut cmd = Command::new("taskkill");
+    cmd.args(["/PID", &pid.to_string(), "/T", "/F"]).stdout(Stdio::null()).stderr(Stdio::null());
+    let _ = no_window(&mut cmd).status();
+}
+
+fn stop_dashboard(app: &AppHandle) {
+    if let Some(state) = app.try_state::<DashboardServer>() {
+        if let Some(pid) = state.0.lock().unwrap().take() {
+            kill_tree(pid);
+            let _ = app.emit("log", "[gui] the dashboard window was closed: its server is stopped");
+        }
+    }
+}
+
+/// Starts `python -m wsc.dashboard` and waits for the line with its address; its further output goes to the log.
+fn start_dashboard(app: AppHandle, root: PathBuf, exe: String, pre: Vec<String>, cpu: bool) -> Result<String, String> {
+    let mut cmd = Command::new(&exe);
+    cmd.args(&pre)
+        .args(["-u", "-m", "wsc.dashboard", "--no-browser", "--exit-when-idle", DASHBOARD_IDLE_SECONDS])
+        .current_dir(&root)
+        .env("PYTHONUNBUFFERED", "1")
+        .env("PYTHONIOENCODING", "utf-8")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    if cpu {
+        cmd.arg("--cpu");
+    }
+    let _ = app.emit("log", "> python -m wsc.dashboard --no-browser".to_string());
+    let mut child = no_window(&mut cmd).spawn().map_err(|e| format!("Cannot start Python: {e}"))?;
+    let pid = child.id();
+    if let Some(err) = child.stderr.take() {
+        let app_err = app.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(err).lines().map_while(Result::ok) {
+                let _ = app_err.emit("log", line);
+            }
+        });
+    }
+    let out = child.stdout.take().ok_or("no output from the dashboard")?;
+    let mut lines = BufReader::new(out).lines();
+    let mut url = None;
+    for line in lines.by_ref().map_while(Result::ok) {
+        let _ = app.emit("log", line.clone());
+        if let Some(u) = parse_listening(&line) {
+            url = Some(u);
+            break;
+        }
+    }
+    let Some(url) = url else {
+        let _ = child.wait();
+        return Err("The dashboard did not start; the log says why.".into());
+    };
+    if let Some(state) = app.try_state::<DashboardServer>() {
+        *state.0.lock().unwrap() = Some(pid);
+    }
+    let app_out = app.clone();
+    std::thread::spawn(move || {
+        for line in lines.map_while(Result::ok) {
+            let _ = app_out.emit("log", line);
+        }
+        let _ = child.wait();
+        if let Some(state) = app_out.try_state::<DashboardServer>() {
+            let mut held = state.0.lock().unwrap();
+            if *held == Some(pid) {
+                *held = None;                     // it ended by itself (Quit on the page)
+            }
+        }
+    });
+    Ok(url)
+}
+
+/// Opens the live dashboard in its own window, starting its server first (or brings the window forward).
+#[tauri::command]
+async fn open_live_dashboard(app: AppHandle, cpu: bool) -> Result<String, String> {
+    if let Some(window) = app.get_webview_window(DASHBOARD) {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        return Ok("already open".into());
+    }
+    let root = project_root()?;
+    let (exe, pre) = python()?;
+    let starter = app.clone();
+    let url = tauri::async_runtime::spawn_blocking(move || start_dashboard(starter, root, exe, pre, cpu))
+        .await
+        .map_err(|e| e.to_string())??;
+    let address: tauri::Url = url.parse().map_err(|e| format!("bad address {url}: {e}"))?;
+    let built = WebviewWindowBuilder::new(&app, DASHBOARD, WebviewUrl::External(address))
+        .title("Waste Sorting Controller: live dashboard")
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(1000.0, 640.0)
+        .on_download(|_webview, event| {
+            // CSV, PDF and video exports go to the Downloads folder; show the saved file in Explorer
+            if let DownloadEvent::Finished { path: Some(p), success: true, .. } = event {
+                let _ = Command::new("explorer").arg(format!("/select,{}", p.display())).spawn();
+            }
+            true
+        })
+        .build();
+    if let Err(e) = built {
+        stop_dashboard(&app);
+        return Err(format!("Cannot open the dashboard window: {e}"));
+    }
+    Ok(url)
+}
+
 /// Opens a file or folder of the project (an output folder, the dashboard) with Windows' default program.
 #[tauri::command]
 fn open_path(path: String) -> Result<(), String> {
@@ -277,7 +410,14 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Running::default())
-        .invoke_handler(tauri::generate_handler![info, pick_path, run_mode, stop, load_result, open_path])
+        .manage(DashboardServer::default())
+        .on_window_event(|window, event| {
+            // the dashboard's server lives as long as its window, and never longer than the GUI
+            if matches!(event, WindowEvent::Destroyed) && (window.label() == DASHBOARD || window.label() == "main") {
+                stop_dashboard(window.app_handle());
+            }
+        })
+        .invoke_handler(tauri::generate_handler![info, pick_path, run_mode, stop, load_result, open_path, open_live_dashboard])
         .run(tauri::generate_context!())
         .expect("error while running the Waste Sorting Controller GUI");
 }
@@ -310,5 +450,16 @@ mod tests {
         assert_eq!(parse_out_dir("[app] annotated image and result.json in C:\\p (x)\\outputs\\image_a"), Some("C:\\p (x)\\outputs\\image_a".into()));
         assert_eq!(parse_out_dir("[app] 195 frames, 28.8 frames per second; 160 objects counted; outputs in C:\\o\\demo_b"), Some("C:\\o\\demo_b".into()));
         assert_eq!(parse_out_dir("[app] frame 51/195"), None);
+    }
+
+    #[test]
+    fn dashboard_address_from_the_console() {
+        assert_eq!(parse_listening("[dashboard] listening on http://127.0.0.1:8765"), Some("http://127.0.0.1:8765".into()));
+        assert_eq!(parse_listening("[dashboard] listening on http://127.0.0.1:8766\r"), Some("http://127.0.0.1:8766".into()));
+        // only this computer, only a plain port
+        assert_eq!(parse_listening("[dashboard] listening on http://evil.example:80"), None);
+        assert_eq!(parse_listening("[dashboard] listening on http://127.0.0.1:80/../x"), None);
+        assert_eq!(parse_listening("[dashboard] listening on http://127.0.0.1:"), None);
+        assert_eq!(parse_listening("[dashboard] stop with Ctrl+C"), None);
     }
 }

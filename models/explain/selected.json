@@ -1,0 +1,39 @@
+{
+  "default_stage": "last",
+  "rule": "largest mean advantage over the random region on val at 0.2",
+  "validation_difference": {
+    "last": 0.13896409409988736,
+    "previous": 0.05713034618388272
+  },
+  "headline_fraction": 0.2,
+  "fill_rgb": [
+    124,
+    116,
+    104
+  ],
+  "stages": [
+    "last",
+    "previous"
+  ],
+  "models": {
+    "resnet18_imagenet": {
+      "run": "resnet18_imagenet_lr0.01",
+      "title": "ResNet-18"
+    },
+    "googlenet_imagenet": {
+      "run": "googlenet_imagenet_lr0.03",
+      "title": "GoogLeNet"
+    }
+  },
+  "class_names": [
+    "pet",
+    "pead",
+    "mixed_plastic_soft",
+    "ecal",
+    "metal",
+    "cardboard",
+    "mixed_plastic_rigid",
+    "pet_oleo"
+  ],
+  "generated": "2026-11-17 20:06:03"
+}

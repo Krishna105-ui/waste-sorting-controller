@@ -174,12 +174,16 @@ the design stage; to be checked against the SortWaste paper).
 
 ## 10. Other trained models
 
-None of these runs in the application; each answers a requirement of the compendium.
+None of these labels objects in the application; each answers a requirement of the compendium. The
+live dashboard shows Grad-CAM heatmaps of the two fine-tuned classifiers (X-01,
+`reports/explain/`): with 20% of a test crop replaced, the region the heatmap ranks highest costs
+GoogLeNet 0.291 of the predicted class's probability against 0.108 for a random region of the same
+area (ResNet-18: 0.221 against 0.084). The heatmaps explain those classifiers, not the detector.
 
 | Model | Files | Purpose | Key result (test) |
 |---|---|---|---|
-| GoogLeNet, fine-tuned from ImageNet (5,608,104 parameters) | `models/classify/googlenet_imagenet_lr0.03/` | material classification of object crops; architecture benchmark | macro-F1 0.655 (C-01) |
-| ResNet-18 (fine-tuned and from scratch), WasteCNN with 11 one-factor variants | `models/classify/` | architecture benchmark, controlled experiments | macro-F1 0.614, 0.477, 0.569 (C-01, C-02) |
+| GoogLeNet, fine-tuned from ImageNet (5,608,104 parameters) | `models/classify/googlenet_imagenet_lr0.03/` | material classification of object crops; architecture benchmark; on the live dashboard, a second opinion on the detector's objects, with Grad-CAM | macro-F1 0.655 (C-01) |
+| ResNet-18 (fine-tuned and from scratch), WasteCNN with 11 one-factor variants | `models/classify/` | architecture benchmark, controlled experiments; the fine-tuned ResNet-18 is the dashboard's second explained classifier | macro-F1 0.614, 0.477, 0.569 (C-01, C-02) |
 | multi-task WasteYOLO-R18 (15,565,105 parameters) | `models/segment/wasteyolo_r18_multitask/` | instance and semantic segmentation, ZeroWaste-f | mask mAP@0.5 0.418, mIoU 0.367 (S-01) |
 | RetinaNet-R18, and WasteYOLO-R18 rerun with 60 epochs | `models/detect/` | detector benchmark | mAP@0.5 0.438 and 0.452 (D-01, D-02) |
 | stacked LSTM and tanh RNN on annotation features | `models/lstm/` | stream-monitor study | purity error 6.37 and 5.74 points against persistence 7.29 (T-01) |

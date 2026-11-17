@@ -325,12 +325,14 @@ flowchart LR
   QC --> EVAL["evaluate"]
   DET --> ROB["robustness"]
   CLS --> ROB
+  CLS --> XAI["explain: Grad-CAM,<br/>deletion test, case bank"]
   CLS --> MOD[("models/")]
   DET --> MOD
   SEG --> MOD
   LSTM --> MOD
   VAE --> MOD
   QC --> MOD
+  XAI --> MOD
   NP --> REP[("reports/ one folder per stage:<br/>report, results.json, figures")]
   CLS --> REP
   DET --> REP
@@ -340,6 +342,7 @@ flowchart LR
   VAE --> REP
   EVAL --> REP
   ROB --> REP
+  XAI --> REP
   REP --> DASH["dashboard<br/>reports/dashboard.html"]
   REP --> TEST["test.bat: artifact tests"]
 ```
@@ -355,6 +358,24 @@ flowchart LR
   TRK --> FC["Forecaster: LSTM,<br/>models/lstm_det"]
   FC --> MON
   MON --> OUT["window (Tkinter), annotated MP4,<br/>frames.csv, detections.csv, summary.json"]
+```
+
+The live dashboard (`dashboard.bat`, `wsc/dashboard/`) runs the same chain in a worker thread and
+serves what it measures to a page in the browser (or in the GUI's second window):
+
+```mermaid
+flowchart LR
+  SRC["demo scene, video, folder,<br/>webcam, one image"] --> CHAIN["the chain above<br/>(wsc.app.pipeline)"]
+  CHAIN --> SES["LiveSession: per-frame columns,<br/>events, KPIs (session.py)"]
+  SES --> SAVE[("outputs/dashboard_...:<br/>summary.json, frames.csv,<br/>classes.csv, alerts.csv, MP4")]
+  SAVE --> PDF["report.py: PDF report"]
+  CHAIN --> CROP["objects cut as the training<br/>crops were (explain.py)"]
+  CROP --> GC["Grad-CAM of the crop classifiers<br/>(wsc.explain, models/explain)"]
+  SES --> SRV["HTTP server on 127.0.0.1<br/>(server.py): JSON, frames, exports"]
+  SAVE --> SRV
+  PDF --> SRV
+  GC --> SRV
+  SRV --> PAGE["page (static/): overview, live,<br/>alerts, analytics, explainable AI,<br/>reports, model metrics"]
 ```
 
 ### Packages and what they import
@@ -373,6 +394,8 @@ flowchart TB
   EVALP["wsc.evaluation"]
   QCP["wsc.quality_control"]
   APP["wsc.app"]
+  XP["wsc.explain<br/>Grad-CAM"]
+  DB["wsc.dashboard<br/>live dashboard"]
   TOOLS["tools/: one run_ and one plot_ script per stage,<br/>audit, preparation, probe, dashboard"]
   DATA --> CORE
   DATA --> MODELS
@@ -383,11 +406,20 @@ flowchart TB
   APP --> DATA
   APP --> MODELS
   APP --> QCP
+  XP --> CORE
+  XP --> MODELS
+  XP --> DATA
+  DB --> APP
+  DB --> XP
+  DB --> QCP
+  DB --> DATA
+  DB --> CORE
   TOOLS --> NP
   TOOLS --> TRAIN
   TOOLS --> EVALP
   TOOLS --> QCP
   TOOLS --> APP
+  TOOLS --> XP
 ```
 
 Arrows point from a package to what it imports (`wsc.models`, `wsc.evaluation` and
@@ -396,7 +428,10 @@ Arrows point from a package to what it imports (`wsc.models`, `wsc.evaluation` a
   and reads its settings from the stage `qc`, which did not exist in the design;
 - `wsc.quality_control` gained `filtering` (score thresholds and cross-class duplicates);
 - the stages `qc` and `dashboard` were added; the dashboard is built from the stored results, not by
-  the plotting scripts.
+  the plotting scripts;
+- on the student's request of 2026-11-17: the stage `explain` (Grad-CAM, X-01) with the package
+  `wsc.explain`, and the live plant dashboard `wsc.dashboard` (`dashboard.bat`), which runs the
+  application chain and serves its measurements, exports and explanations to a local page.
 
 ### 4.1 Packages
 
@@ -428,6 +463,8 @@ As built (2026-11-14), every package of the table exists:
 | `wsc.evaluation` | `classification` (metrics, bootstrap over objects, paired bootstrap), `detection` (COCO-style AP, also from mask IoUs), `segmentation` (confusion, IoU, Dice, mask IoU, area purity) |
 | `wsc.quality_control` | `purity` (stream membership, count purity per window, alert rule, comparison), `filtering` (score thresholds, cross-class duplicates), `tracker` (IoU tracker; the expected position of a track is its last box, its box moved by its own velocity, or its box moved by the belt's shift, one shift per frame estimated from the boxes of two frames, Q-02) |
 | `wsc.app` | `pipeline` (detector, forecaster, stream monitor, drawing), `__main__` (modes, Tkinter live view) |
+| `wsc.explain` (2026-11-17) | `gradcam` (Grad-CAM on a chosen stage, the classifiers the stage `classify` selected, heatmap scaling, enlarging, overlay, top-fraction masks) |
+| `wsc.dashboard` (2026-11-17) | `session` (the chain in a worker thread; per-frame columns, alert and forecast events, KPIs, lines and columns for the page; saving and reading back a run), `server` (HTTP on 127.0.0.1 with host, origin and path checks; JSON, frames, exports), `report` (the PDF report of a saved run), `explain` (crops cut as in `prepare`, the case store, Grad-CAM on demand), `static/` (the page: HTML, CSS, JavaScript, no external files) |
 
 One design point changed while building: the live window of the application uses Tkinter from the
 standard library, because the installed OpenCV build is headless (section 1.3); no download was needed.
@@ -436,7 +473,7 @@ standard library, because the installed OpenCV build is headless (section 1.3); 
 
 ```text
 WasteSortingController/
-  setup.bat  train.bat  run.bat  test.bat  gui.bat  package.bat   batch entry points (section 5)
+  setup.bat  train.bat  run.bat  dashboard.bat  test.bat  gui.bat  package.bat   batch entry points (section 5)
   requirements.txt                              pinned Python packages
   configs/          one YAML file per stage, streams.yaml, acceptance.yaml
   wsc/              the project's Python package (section 4.1)
@@ -450,7 +487,7 @@ WasteSortingController/
   docs/             DESIGN, DATASET_CARD, MODEL_CARD, USER_GUIDE, REPORT, EXPERIMENT_LOG, ROADMAP, figures/
   demo/             the demo scene as a video (not in Git) and its ground-truth counts
   gui/              the graphical front end: Tauri (Rust, src-tauri/) and its page (ui/); gui/README.md
-  outputs/          what run.bat writes (not in Git)
+  outputs/          what run.bat and the live dashboard write (not in Git)
 ```
 
 ### 4.3 Conventions
@@ -471,7 +508,7 @@ WasteSortingController/
 |---|---|
 | `setup.bat` | Environment check: Python, packages, GPU, datasets, disk space. `setup.bat install` installs the pinned packages first. Safe to rerun. |
 | `test.bat` | Runs every unit test and artifact test. Artifact tests of a stage are skipped, with a message, until the stage has run. |
-| `train.bat` | Runs the 13 pipeline stages in order: `audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`. No argument: every stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes). Optional stages, run only when named: `smoke` (every stage on a small subset, about 15 minutes) and `probe` (GPU feasibility, 25 minutes). |
+| `train.bat` | Runs the 14 pipeline stages in order: `audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `dashboard`. No argument: every stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes). Optional stages, run only when named: `smoke` (every stage on a small subset, about 15 minutes) and `probe` (GPU feasibility, 25 minutes). |
 | `run.bat` | Starts the application: a menu, or the modes `demo`, `video`, `image`, `camera` directly (`docs/USER_GUIDE.md`). |
 | `package.bat` | Builds the submission zip (`dist/`): every tracked file, the Git history, every trained weight file, the demo video and the built GUI, with a manifest; refuses to run with uncommitted changes. |
 | `gui.bat` | Starts the graphical front end (`gui/`, a Tauri app); builds it first with `cargo` if it is missing. It runs the same Python application as `run.bat` and shows its results. |

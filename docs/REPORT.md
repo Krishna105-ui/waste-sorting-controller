@@ -52,7 +52,7 @@ operator when to take a manual sample, after retraining on that plant's own foot
 checked against human-labelled contamination events.
 
 **How the evidence was produced.** Every model and setting was chosen on validation data, under a
-decision rule written down before its run; the test split was scored once, afterwards. 270 tests,
+decision rule written down before its run; the test split was scored once, afterwards. 324 tests,
 run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
 the stored numbers. Results that did not hold, and first claims that had to be corrected, are
 reported with the rest.
@@ -143,7 +143,7 @@ Chapter 11 weighs these numbers into a recommendation.
 
 **How the acceptance tests are run.** Each target is a test in code: the stage that produces the
 number writes it to `reports/<stage>/results.json`, and an artifact test in `tests/` re-derives every
-choice and every "met / not met" statement from the stored numbers (`test.bat`, 254 tests). A caveat
+choice and every "met / not met" statement from the stored numbers (`test.bat`, 324 tests). A caveat
 on independence: 13 of the 839 SortWaste test objects also appear in the validation split, because
 the published validation and test splits are kept as they are (section 2.3).
 
@@ -669,9 +669,48 @@ it by tens of points, because one flat piece of cardboard outweighs many small i
 
 ![Segmentation: per-class IoU and AP](../reports/segment/segment_per_class.png)
 
----
+### 5.5 What the classifiers look at: Grad-CAM, and a test of it
 
-## 6. Sequence and generative models
+Added on the student's request (2026-11-17) for the live dashboard, as the stage `explain` (X-01,
+`reports/explain/`). **Grad-CAM** weights each feature map of a stage by the mean gradient of a class
+score with respect to it, adds the weighted maps and keeps the positive part: a coarse map of where
+the network found evidence for that class. It is computed for the two fine-tuned classifiers on two
+stages: the last (4 x 4 for a 128 x 128 crop) and the one before it (8 x 8). Both networks end in
+global average pooling and one linear layer, so on the last stage Grad-CAM is exactly the class
+activation map, and the map before the ReLU adds up to the class score minus its bias; a unit test
+checks both on the three architectures and works a two-map network by hand.
+
+**Does the heatmap point at what the network uses?** A heatmap always looks plausible, so it was
+tested before it was shown. For every test crop, the 20% of pixels the heatmap of the predicted class
+ranks highest were replaced by grey and the probability of that class read again; the control
+replaced a region of the same area and shape placed at random. The rule that picks the stage the
+dashboard shows first was fixed before the run and applied to the validation crops.
+
+| Classifier | Heatmap of | Probability lost: heatmap region | Random region | Difference (95% interval) |
+|---|---|---|---|---|
+| ResNet-18 | last stage (shown first) | 0.221 | 0.084 | +0.137 (+0.126 to +0.149) |
+| ResNet-18 | stage before | 0.250 | 0.151 | +0.098 (+0.088 to +0.110) |
+| GoogLeNet | last stage (shown first) | 0.291 | 0.108 | +0.183 (+0.170 to +0.197) |
+| GoogLeNet | stage before | 0.230 | 0.188 | +0.043 (+0.031 to +0.054) |
+
+Every heatmap costs the network more than a random region of the same size, and every interval
+excludes zero: the heatmaps point at evidence the networks use. The coarse last-stage maps beat the
+finer ones, most clearly for GoogLeNet; finer is not more faithful here. On validation the last
+stage won by +0.139 against +0.057, so the dashboard shows it first and offers both.
+
+![Deletion test: probability lost against the share of the crop replaced](../reports/explain/deletion.png)
+
+**What the errors look like.** Among ResNet-18's eight most confident test errors, two are printed
+soft-plastic packets taken for cardboard, with the evidence spread over the printed surface; the maps
+for the true class of these errors are nearly empty (`reports/explain/gradcam_difficult.png`).
+
+**Limits.** The test compares with chance, not with the best possible explanation; grey patches are
+unlike anything in training (the random control shares the flaw, so the difference stands); a map of
+4 x 4 values marks a part of the crop, not an edge or a pixel; and a confident error has a confident
+heatmap. The heatmaps explain the crop classifiers: the application labels objects with the detector,
+so on the belt they are a second opinion, cut from the frame exactly as the training crops were (a
+test re-cuts stored crops from their raw frames pixel for pixel).
+
 
 ### 6.1 The stream monitor: forecasting the belt
 
@@ -895,6 +934,26 @@ and for a video the summary and its busiest annotated frame. It does no detectio
 results are the evaluated ones. It was built and started on the development laptop, and its Rust unit
 tests (command line per mode, refused input, the output folder read from the console) pass; it was
 added on the student's request on 2026-11-17 (`gui/README.md`).
+
+**The live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`; added on the student's request on
+2026-11-17): a local web page that runs the same chain in a worker thread and shows, as they are
+measured, the objects counted, the purity of the last 5 s with the alert line and the LSTM's forecast,
+the sorting efficiency (target-stream objects among all objects counted, an image-count proxy), the
+processing speed, the alert log, the run over time and every saved run for the same target stream,
+and the Grad-CAM explanations of section 5.5, on test crops or on the objects of the frame on the
+belt. Every run is saved like a `run.bat` run, and each run, also one made by `run.bat`, exports as
+CSV files, the annotated video and a three-page PDF report built from the saved files. Nothing on the
+page is simulated: the statistics are functions of the saved per-frame columns, and
+`tests/test_dashboard_session.py` checks them on tables worked out by hand and on a scripted run read
+back from its folder. The server listens on 127.0.0.1 only and refuses requests that name another
+host, POSTs from other pages and paths outside its folders (`tests/test_dashboard_server.py`). The
+GUI opens the page in a second window and stops the server when it closes.
+
+**Processing speed at the belt's pace.** Played at the footage's own 5 frames per second, the chain
+needed about 86 ms per frame on 2026-11-17, against 22 to 29 ms when the same scene was played 4
+times faster: between frames the laptop's GPU drops to a low-power state. The dashboard shows the
+speed as measured and states the reason; what matters for the belt is that it stays above 5 frames
+per second.
 
 **Tried with the trained models** (2026-11-16): the demo scene (195 frames) runs at 28.8 frames per
 second and counts 160 of its 174 annotated objects (the stage `evaluate`, reading the same frames as
@@ -1299,11 +1358,11 @@ is still the project's own code, trained and evaluated here.
 
 | Part | Contents | Size |
 |---|---|---|
-| `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app` (PyTorch) | 52 modules, 5,348 lines |
-| `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe and the dashboard | 28 scripts, 10,884 lines |
-| `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 13 files |
-| `tests/` | `unittest` modules, run by `test.bat` | 29 files, 270 tests |
-| `gui/` | the graphical front end: a Tauri app (`src-tauri/`, Rust) and its page (`ui/`), started by `gui.bat` | 314 lines of Rust with 3 unit tests, 373 lines of HTML, CSS and JavaScript |
+| `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app`, `explain` (PyTorch); `dashboard` (the live dashboard: server, statistics, PDF report, and its page) | 60 modules, 7,332 lines of Python; the dashboard's page 1,691 lines of HTML, CSS and JavaScript |
+| `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe, the metric dashboard and the submission zip | 31 scripts, 11,729 lines |
+| `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 14 files |
+| `tests/` | `unittest` modules, run by `test.bat` | 35 files, 324 tests |
+| `gui/` | the graphical front end: a Tauri app (`src-tauri/`, Rust) and its page (`ui/`), started by `gui.bat` | 465 lines of Rust with 4 unit tests, 391 lines of HTML, CSS and JavaScript |
 | `docs/` | design, dataset card, experiment log, roadmap, this report | |
 | `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
 
@@ -1319,6 +1378,9 @@ flowchart LR
   MOD --> QC["qc: settings chosen<br/>on validation"]
   QC --> MOD
   MOD --> EV["evaluate, robustness"]
+  MOD --> XAI["explain: Grad-CAM<br/>and its deletion test"]
+  XAI --> MOD
+  XAI --> REP
   NP --> REP[("reports/: report, results.json,<br/>figures")]
   DL --> REP
   QC --> REP
@@ -1327,6 +1389,8 @@ flowchart LR
   REP --> DASH["dashboard: one page,<br/>reports/dashboard.html"]
   MOD --> APP["run.bat: wsc.app"]
   APP --> OUT[("outputs/")]
+  MOD --> LIVE["dashboard.bat: wsc.dashboard,<br/>the live page"]
+  LIVE --> OUT
 ```
 
 ### 13.2 Everything through batch files
@@ -1334,9 +1398,10 @@ flowchart LR
 | File | What it does |
 |---|---|
 | `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
-| `train.bat` | runs the 13 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
-| `test.bat` | runs the 270 tests (about a minute) |
+| `train.bat` | runs the 14 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
+| `test.bat` | runs the 324 tests (about a minute and a half) |
 | `run.bat`, `gui.bat` | start the application from the command prompt or in a window (chapter 7) |
+| `dashboard.bat` | starts the live plant dashboard (section 7.3) |
 | `package.bat` | builds the submission zip: the repository with its history, every trained weight file, the demo video and the GUI program |
 
 Every training stage resumes inside itself: an interrupted run continues from its last finished
@@ -1366,12 +1431,15 @@ segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
 
 ### 13.4 Testing
 
-The 270 tests are of two kinds:
+The 324 tests are of two kinds:
 - **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
   optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
   assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against
   PyTorch's; the VAE's KL term; purity windows, the tracker and the belt shift; the application chain
-  on real frames; and a rule that fails if a from-scratch package imports PyTorch.
+  on real frames; Grad-CAM against the class activation map and a two-map network worked by hand; the
+  dashboard's statistics on hand-made tables, a scripted run saved and read back, the server's
+  refusals, and its crops against the stored training crops; a rule that fails if a from-scratch
+  package imports PyTorch; and one that fails on a control character in any text file.
 - **Artifact tests** that check what each stage left on disk: every choice re-derived from the
   stored validation numbers by the rule in its configuration; the stored weights reloaded and their
   reported test scores reproduced; every "met" or "not met" sentence and every written reading
@@ -1380,7 +1448,7 @@ The 270 tests are of two kinds:
 
 ### 13.5 What went wrong, and what it taught
 
-`PROJECT_PROGRESS.md` lists 25 problems met and how each was handled. The ones with a lesson beyond
+`PROJECT_PROGRESS.md` lists 29 problems met and how each was handled. The ones with a lesson beyond
 this project:
 
 | Problem | Lesson |

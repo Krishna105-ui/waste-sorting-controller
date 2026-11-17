@@ -172,6 +172,21 @@ def run_stream(pipe, frames, fps, total, out, show=False, title="", limit=0):
     return summary
 
 
+def run_image(pipe, frame, path, out):
+    """One image through the chain: annotated.png and result.json in `out`. Returns the stored record, the
+    annotated image and the chain's own result."""
+    r = pipe.process(frame)
+    drawn = pipe.draw(frame, r, single_image=True)
+    cv2.imwrite(str(out / "annotated.png"), drawn)
+    names = pipe.class_names
+    result = {"image": str(path), "detector": pipe.detector.run, "score_threshold": pipe.detector.score_threshold,
+              "objects": [{"class": names[int(c)], "score": float(s), "box": [float(v) for v in b]}
+                          for b, s, c in zip(r["boxes"], r["scores"], r["classes"])],
+              "count_purity": r["purity_window"], "target_stream": pipe.monitor.target}
+    (out / "result.json").write_text(json.dumps(to_jsonable(result), indent=2), encoding="utf-8")
+    return result, drawn, r
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m wsc.app", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -206,15 +221,8 @@ def main(argv=None):
         if frame is None:
             raise SystemExit(f"cannot read {args.path}")
         out = out_dir("image", args.path)
-        r = pipe.process(frame)
-        drawn = pipe.draw(frame, r, single_image=True)
-        cv2.imwrite(str(out / "annotated.png"), drawn)
+        result, drawn, r = run_image(pipe, frame, args.path, out)
         names = pipe.class_names
-        result = {"image": args.path, "detector": pipe.detector.run, "score_threshold": pipe.detector.score_threshold,
-                  "objects": [{"class": names[int(c)], "score": float(s), "box": [float(v) for v in b]}
-                              for b, s, c in zip(r["boxes"], r["scores"], r["classes"])],
-                  "count_purity": r["purity_window"], "target_stream": pipe.monitor.target}
-        (out / "result.json").write_text(json.dumps(to_jsonable(result), indent=2), encoding="utf-8")
         per_class = Counter(names[int(c)] for c in r["classes"])
         purity = r["purity_window"]
         print(f"[app] {len(result['objects'])} objects"

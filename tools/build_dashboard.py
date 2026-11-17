@@ -29,7 +29,8 @@ sys.path.insert(0, str(REPO))
 
 from wsc.core import read_json  # noqa: E402
 
-STAGES = ("fundamentals", "classify", "detect", "segment", "lstm", "qc", "vae", "benchmarks", "robustness")
+STAGES = ("fundamentals", "classify", "detect", "segment", "lstm", "qc", "vae", "benchmarks", "robustness", "explain")
+STAGE_WORDS = {"last": "last stage", "previous": "stage before it"}
 CLASSIFY_NAMES = {"googlenet_imagenet": "GoogLeNet, ImageNet, fine-tuned", "resnet18_imagenet": "ResNet-18, ImageNet, fine-tuned",
                   "wastecnn": "WasteCNN, from scratch", "resnet18_scratch": "ResNet-18, from scratch"}
 DETECT_NAMES = {"wasteyolo_r18": "WasteYOLO-R18", "retinanet_r18": "RetinaNet-R18", "wasteyolo_r18_e60": "WasteYOLO-R18, 60 epochs"}
@@ -145,10 +146,22 @@ def collect(smoke=False):
     fundamentals = {"gradcheck_max": max(x["max_relative_error"] for x in f["gradcheck"]["cases"]),
                     "gradcheck_cases": len(f["gradcheck"]["cases"]), "baseline": bt["macro_f1"]}
 
+    e = R["explain"]
+    j, split = e["headline_index"], e["config"]["selection"]["report_split"]
+    explain = {"fraction": e["config"]["deletion"]["fractions"][j], "default_stage": e["selection"]["default_stage"],
+               "crops": e["splits"][split]["n"], "objects": e["splits"][split]["objects"], "case_bank": e["case_bank"]["n"],
+               "rows": [{"model": e["models"][g]["title"], "stage": st, "grid": e["deletion"][g][st][split]["grid"],
+                         "cam": e["deletion"][g][st][split]["delete"]["drop_cam"][j],
+                         "random": e["deletion"][g][st][split]["delete"]["drop_random"][j],
+                         "difference": e["deletion"][g][st][split]["delete"]["difference"][j],
+                         "lo": e["deletion"][g][st][split]["delete"]["interval"][j][0],
+                         "hi": e["deletion"][g][st][split]["delete"]["interval"][j][1]}
+                        for g in e["groups"] for st in e["stages"]]}
+
     return {"smoke": smoke, "sources": {k: R[k].get("generated") for k in STAGES}, "acceptance": acceptance,
             "context": context, "classify": classify, "detect_runs": detect_runs, "detect_classes": detect_cls,
             "segment": segment, "lstm": lstm, "forecast": forecast, "vae": vae, "qc": qc, "speed": speed,
-            "robust": robust, "fundamentals": fundamentals}
+            "robust": robust, "fundamentals": fundamentals, "explain": explain}
 
 
 # --------------------------------------------------------------------------- #
@@ -382,6 +395,21 @@ def render(D, out_path, commit):
     add(table(["Test frames", "Coarse mAP@0.5"], [[E(x["name"]), num(x["value"], 3)] for x in rb["cross"]]))
     add("</div>")
 
+    ex = D["explain"]
+    add("<h2>Explainable AI: can the Grad-CAM heatmaps be trusted?</h2>")
+    add(f'<p>Deletion test on {ex["crops"]:,} test crops of {ex["objects"]:,} objects: the {100 * ex["fraction"]:.0f}% of each crop '
+        'the heatmap of the predicted class ranks highest is replaced by grey, and the probability of that class is read '
+        'again; the control replaces a random region of the same area. A heatmap that points at what the network uses '
+        'costs more probability than the random region. 95% intervals from resampling whole objects. The live dashboard '
+        f'shows the {E(STAGE_WORDS.get(ex["default_stage"], ex["default_stage"]))} first (chosen on validation).</p><div class="card">')
+    add(table(["Classifier", "Heatmap of", "Map", "Probability lost: heatmap region", "Probability lost: random region",
+               "Difference (95% interval)"],
+              [[E(x["model"]), E(STAGE_WORDS.get(x["stage"], x["stage"])) + (" (shown first)" if x["stage"] == ex["default_stage"] else ""),
+                " x ".join(str(v) for v in x["grid"]), num(x["cam"], 3), num(x["random"], 3),
+                f'{x["difference"]:+.3f} ({x["lo"]:+.3f} to {x["hi"]:+.3f})'] for x in ex["rows"]], numeric_from=3))
+    add(f'<p class="note">The heatmaps explain the two fine-tuned crop classifiers, not the detector. The dashboard\'s case bank '
+        f'holds {ex["case_bank"]} test crops (models/explain/case_bank.npz).</p></div>')
+
     fd = D["fundamentals"]
     add("<h2>Fundamentals (NumPy only)</h2><div class=\"card\">")
     add(f'<p>Backpropagation against finite differences: largest relative error {fd["gradcheck_max"]:.1e} over '
@@ -392,7 +420,8 @@ def render(D, out_path, commit):
                                  ("Classification", "classify", "CLASSIFY_REPORT.md"), ("Detection", "detect", "DETECT_REPORT.md"),
                                  ("Segmentation", "segment", "SEGMENT_REPORT.md"), ("Stream monitor", "lstm", "LSTM_REPORT.md"),
                                  ("Quality control", "qc", "QC_REPORT.md"), ("VAE", "vae", "VAE_REPORT.md"),
-                                 ("Whole chain", "benchmarks", "BENCHMARK_REPORT.md"), ("Robustness", "robustness", "ROBUSTNESS_REPORT.md")):
+                                 ("Whole chain", "benchmarks", "BENCHMARK_REPORT.md"), ("Robustness", "robustness", "ROBUSTNESS_REPORT.md"),
+                                 ("Explainable AI", "explain", "EXPLAIN_REPORT.md")):
         d = REPO / "reports" / f"{folder}{sfx}"
         figs = sorted(p.name for p in d.glob("*.png")) if d.exists() else []
         links = ", ".join(f'<a href="{rel(f"reports/{folder}{sfx}/{fn}")}">{E(fn[:-4])}</a>' for fn in figs)

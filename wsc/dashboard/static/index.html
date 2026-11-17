@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waste Sorting Controller</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2.5"/><rect x="13" y="3" width="8" height="8" rx="2.5"/><rect x="3" y="13" width="8" height="8" rx="2.5"/><rect x="13" y="13" width="8" height="8" rx="2.5"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 15.5H3L12 4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M7.5 15l3.5-4 3 2.5L19 8"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/><path d="M10 13h6M10 17h6"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1011.4 0"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5s6.5 6.4 6.5 11a6.5 6.5 0 01-13 0c0-4.600 6.500-11 6.500-11z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3L5 13.500h6L10 21l8-10.500h-6L13 3z"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.500"/><circle cx="12" cy="7.800" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.500v15l12.500-7.500z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7.500 11l4.500 4.500 4.500-4.500"/><path d="M4.500 19.500h15"/></symbol>
+    <symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.500" y="4.500" width="17" height="15" rx="2"/><path d="M3.500 9.500h17M3.500 14.500h17M9.500 4.500v15"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l2.600-4.300a2 2 0 013.400 0L14.300 7"/><path d="M11.500 20H6.200a2 2 0 01-1.700-3l1.400-2.300"/><path d="M15 20h3a2 2 0 001.700-3l-2.600-4.400"/><path d="M4.300 9.800L7 9l.8 2.700M13 22l-2-2 2-2M19.800 12.200l-2.700.5-.5-2.700"/></symbol>
+  </defs>
+</svg>
+
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark"><svg><use href="#i-logo"/></svg></div>
+      <div><div class="brand-name">WasteSort QC</div><div class="brand-sub">AI quality control</div></div>
+    </div>
+    <nav id="nav" aria-label="Pages">
+      <button class="nav-item active" data-page="overview"><svg><use href="#i-grid"/></svg><span>Overview</span></button>
+      <button class="nav-item" data-page="live"><svg><use href="#i-video"/></svg><span>Live monitor</span></button>
+      <button class="nav-item" data-page="alerts"><svg><use href="#i-alert"/></svg><span>Alerts</span><span class="nav-badge" id="nav-alerts" hidden></span></button>
+      <button class="nav-item" data-page="analytics"><svg><use href="#i-chart"/></svg><span>Analytics</span></button>
+      <button class="nav-item" data-page="xai"><svg><use href="#i-eye"/></svg><span>Explainable AI</span></button>
+      <button class="nav-item" data-page="reports"><svg><use href="#i-file"/></svg><span>Reports</span></button>
+      <button class="nav-item" data-page="models"><svg><use href="#i-layers"/></svg><span>Model metrics</span></button>
+    </nav>
+    <div class="side-foot">
+      <div class="system" id="system"></div>
+      <button class="nav-item" id="quit"><svg><use href="#i-power"/></svg><span>Quit</span></button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="page-title">Overview</h1>
+        <div class="subtitle" id="page-sub">Starting...</div>
+      </div>
+      <div class="top-actions">
+        <div class="pill" id="status-pill"><span class="dot"></span><span id="status-text">Idle</span></div>
+        <button class="btn primary" id="top-start"><svg><use href="#i-play"/></svg><span>Start demo scene</span></button>
+        <button class="btn danger" id="top-stop" hidden><svg><use href="#i-stop"/></svg><span>Stop</span></button>
+      </div>
+    </header>
+
+    <div class="banner" id="banner" hidden></div>
+
+    <!-- ============================== Overview ============================== -->
+    <section class="page" id="page-overview">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="grid g-2-1">
+        <article class="card" id="card-purity">
+          <header class="card-head"><div><h2>Stream purity</h2><p class="card-sub" id="purity-sub">Share of target-stream objects in the last 5 s</p></div>
+            <button class="icon-btn" data-table="purity" title="Show the numbers as a table"><svg><use href="#i-table"/></svg></button></header>
+          <div class="chart" id="chart-purity" style="height:268px"></div>
+          <div class="table-view" id="table-purity" hidden></div>
+        </article>
+        <article class="card">
+          <header class="card-head"><h2>Recent alerts</h2><button class="link" data-goto="alerts">View all</button></header>
+          <div class="alert-list" id="recent-alerts"></div>
+        </article>
+      </div>
+
+      <div class="grid g-3">
+        <article class="card" id="card-throughput">
+          <header class="card-head"><div><h2>Objects counted per 5 s</h2><p class="card-sub" id="throughput-sub">Newly counted objects, target stream and contaminants</p></div>
+            <button class="icon-btn" data-table="throughput" title="Show the numbers as a table"><svg><use href="#i-table"/></svg></button></header>
+          <div class="chart" id="chart-throughput" style="height:230px"></div>
+          <div class="table-view" id="table-throughput" hidden></div>
+        </article>
+        <article class="card">
+          <header class="card-head"><h2>Live belt</h2><button class="link" data-goto="live">Open monitor</button></header>
+          <div class="belt" id="belt-small"><img alt="The frame the application is looking at, with every detected object marked" class="belt-img" hidden><div class="belt-empty">No frame yet</div></div>
+          <div class="belt-foot" id="belt-foot"></div>
+        </article>
+        <article class="card">
+          <header class="card-head"><div><h2>Material counts</h2><p class="card-sub">Objects counted, each once</p></div></header>
+          <div class="materials" id="materials"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================== Live monitor ============================== -->
+    <section class="page" id="page-live" hidden>
+      <div class="grid g-2-1">
+        <article class="card">
+          <header class="card-head"><div><h2>Belt camera</h2><p class="card-sub" id="live-sub">Every detected object with its material, track number and score</p></div>
+            <div class="chips" id="live-chips"></div></header>
+          <div class="belt big" id="belt-big"><img alt="The frame the application is looking at, with every detected object marked" class="belt-img" hidden><div class="belt-empty">Start a run, or analyse one image, to see the belt here.</div></div>
+          <div class="progress" id="progress" hidden><div></div></div>
+          <div class="frame-stats" id="frame-stats"></div>
+        </article>
+        <article class="card">
+          <header class="card-head"><h2>Run</h2></header>
+          <div class="form">
+            <label class="field"><span>Source</span>
+              <select id="src-mode">
+                <option value="demo">Demo scene: 39 s of a SortWaste test belt</option>
+                <option value="video">Video file</option>
+                <option value="folder">Folder of frames</option>
+                <option value="camera">Webcam, live</option>
+                <option value="image">One image</option>
+              </select></label>
+            <label class="field" id="row-path"><span id="path-label">Video file</span>
+              <div class="path-row"><input id="src-path" type="text" spellcheck="false" placeholder="Choose, or paste the path"><button class="btn" id="src-browse">Browse</button></div></label>
+            <label class="field" id="row-index"><span>Camera number</span><input id="src-index" type="number" min="0" max="9" value="0"></label>
+            <label class="field"><span>Target stream (everything else is a contaminant)</span><select id="src-target"></select></label>
+            <label class="field" id="row-speed"><span>Playback</span>
+              <select id="src-speed">
+                <option value="1">Real time, as the belt camera would deliver it</option>
+                <option value="2">2 times faster</option>
+                <option value="4">4 times faster</option>
+                <option value="0">As fast as the chain can process</option>
+              </select></label>
+            <label class="check"><input type="checkbox" id="src-cpu"> Run on the CPU (slower; without an NVIDIA GPU)</label>
+            <div class="form-actions">
+              <button class="btn primary" id="run-start"><svg><use href="#i-play"/></svg><span>Start</span></button>
+              <button class="btn danger" id="run-stop" disabled><svg><use href="#i-stop"/></svg><span>Stop</span></button>
+            </div>
+            <p class="note" id="run-note"></p>
+            <p class="note bad" id="run-error" hidden></p>
+          </div>
+          <div class="divider"></div>
+          <button class="btn wide" id="live-explain"><svg><use href="#i-eye"/></svg><span>Explain the objects in this frame</span></button>
+          <p class="note">Cuts every detected object out of the frame and asks the crop classifiers for a second opinion, with a Grad-CAM heatmap.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============================== Alerts ============================== -->
+    <section class="page" id="page-alerts" hidden>
+      <div class="filters" id="alert-filters">
+        <button class="chip active" data-kind="all">All</button>
+        <button class="chip" data-kind="contamination">Contamination alerts</button>
+        <button class="chip" data-kind="forecast">Forecast warnings</button>
+        <button class="chip" data-kind="info">Run notes</button>
+      </div>
+      <article class="card">
+        <header class="card-head"><div><h2>Alert log</h2><p class="card-sub" id="alerts-sub"></p></div>
+          <a class="btn" id="alerts-csv" href="/api/export?run=current&amp;kind=alerts"><svg><use href="#i-download"/></svg><span>CSV</span></a></header>
+        <div class="table-wrap"><table class="data" id="alerts-table">
+          <thead><tr><th></th><th>Event</th><th>At</th><th class="num">Lasted</th><th class="num">Purity then</th><th class="num">Worst / forecast</th><th>Detail</th></tr></thead>
+          <tbody></tbody></table></div>
+        <p class="note" id="alerts-note"></p>
+      </article>
+    </section>
+
+    <!-- ============================== Analytics ============================== -->
+    <section class="page" id="page-analytics" hidden>
+      <h3 class="section">This run</h3>
+      <div class="grid g-2">
+        <article class="card"><header class="card-head"><div><h2>Purity and forecast</h2><p class="card-sub">Purity of the last 5 s and the LSTM's forecast of the next 2 s</p></div>
+          <button class="icon-btn" data-table="a-purity" title="Show the numbers as a table"><svg><use href="#i-table"/></svg></button></header>
+          <div class="chart" id="chart-a-purity" style="height:230px"></div><div class="table-view" id="table-a-purity" hidden></div></article>
+        <article class="card"><header class="card-head"><div><h2>Objects counted so far</h2><p class="card-sub">Each object once, target stream and contaminants</p></div>
+          <button class="icon-btn" data-table="a-counted" title="Show the numbers as a table"><svg><use href="#i-table"/></svg></button></header>
+          <div class="chart" id="chart-a-counted" style="height:230px"></div><div class="table-view" id="table-a-counted" hidden></div></article>
+        <article class="card"><header class="card-head"><div><h2>Objects in the frame</h2><p class="card-sub">Detections per frame above the score threshold</p></div>
+          <button class="icon-btn" data-table="a-objects" title="Show the numbers as a table"><svg><use href="#i-table"/></svg></button></header>
+          <div class="chart" id="chart-a-objects" style="height:200px"></div><div class="table-view" id="table-a-objects" hidden></div></article>
+        <article class="card"><header class="card-head"><div><h2>Processing speed</h2><p class="card-sub">Frames per second the chain could process (detector, tracker, monitor, drawing)</p></div>
+          <button class="icon-btn" data-table="a-fps" title="Show the numbers as a table"><svg><use href="#i-table"/></svg></button></header>
+          <div class="chart" id="chart-a-fps" style="height:200px"></div><div class="table-view" id="table-a-fps" hidden></div></article>
+      </div>
+      <h3 class="section">Historical trends <span class="section-note">every saved run in the outputs folder, oldest first</span></h3>
+      <div class="filters"><label class="inline">Target stream <select id="hist-target"></select></label><span class="note" id="hist-note"></span></div>
+      <div class="grid g-4" id="hist-charts"></div>
+      <article class="card">
+        <header class="card-head"><h2>Saved runs</h2></header>
+        <div class="table-wrap"><table class="data" id="hist-table">
+          <thead><tr><th>Started</th><th>Source</th><th>Target</th><th class="num">Frames</th><th class="num">Objects</th><th class="num">Sorting efficiency</th><th class="num">Mean purity</th><th class="num">Time in alert</th><th class="num">Speed</th></tr></thead>
+          <tbody></tbody></table></div>
+      </article>
+    </section>
+
+    <!-- ============================== Explainable AI ============================== -->
+    <section class="page" id="page-xai" hidden>
+      <div class="banner info" id="xai-unavailable" hidden></div>
+      <div id="xai-body">
+        <div class="filters">
+          <div class="seg" id="xai-tabs"><button class="active" data-tab="cases">Test crops</button><button data-tab="frame">Objects in the current frame</button></div>
+          <label class="inline">Classifier <select id="xai-model"></select></label>
+          <label class="inline" data-for="cases">Show <select id="xai-kind">
+            <option value="errors">errors, most confident first</option>
+            <option value="uncertain">uncertain (top probability below 50%)</option>
+            <option value="disagree">where the two classifiers disagree</option>
+            <option value="correct">correct</option>
+            <option value="all">all</option></select></label>
+          <label class="inline" data-for="cases">True class <select id="xai-true"></select></label>
+          <label class="inline" data-for="cases">Predicted <select id="xai-pred"></select></label>
+          <button class="btn" id="xai-load-frame" data-for="frame" hidden>Load the objects of the current frame</button>
+        </div>
+        <div class="grid g-xai">
+          <article class="card">
+            <header class="card-head"><div><h2 id="xai-list-title">Test crops</h2><p class="card-sub" id="xai-list-sub"></p></div>
+              <div class="pager"><button class="btn sm" id="xai-prev">Previous</button><button class="btn sm" id="xai-next">Next</button></div></header>
+            <div class="thumbs" id="xai-thumbs"></div>
+          </article>
+          <article class="card" id="xai-detail">
+            <header class="card-head"><div><h2>Why this class?</h2><p class="card-sub" id="xai-detail-sub">Choose a crop on the left.</p></div>
+              <div class="seg sm" id="xai-stage"></div></header>
+            <div id="xai-detail-body" class="xai-empty">Grad-CAM marks where the classifier found evidence for a class. Choose a crop to see its heatmap and the confidence in every class.</div>
+          </article>
+        </div>
+        <p class="note" id="xai-foot"></p>
+      </div>
+    </section>
+
+    <!-- ============================== Reports ============================== -->
+    <section class="page" id="page-reports" hidden>
+      <article class="card">
+        <header class="card-head"><div><h2>This run</h2><p class="card-sub" id="rep-sub">No run yet.</p></div></header>
+        <div class="exports" id="rep-current"></div>
+        <p class="note">The CSV files and the PDF are built from what the chain measured in this run; a run in progress is exported as it stands.</p>
+      </article>
+      <article class="card">
+        <header class="card-head"><div><h2>Saved runs</h2><p class="card-sub">Runs made here and with run.bat; newest first</p></div>
+          <button class="btn" id="rep-open-outputs">Open the outputs folder</button></header>
+        <div class="table-wrap"><table class="data" id="rep-table">
+          <thead><tr><th>Started</th><th>Run</th><th class="num">Frames</th><th class="num">Objects</th><th>Export</th></tr></thead>
+          <tbody></tbody></table></div>
+      </article>
+    </section>
+
+    <!-- ============================== Model metrics ============================== -->
+    <section class="page" id="page-models" hidden>
+      <article class="card">
+        <header class="card-head"><div><h2>Metric dashboard</h2><p class="card-sub">The stored results of every training stage, against their targets (built by train.bat dashboard)</p></div>
+          <a class="btn" href="/reports/dashboard.html" target="_blank" rel="noopener">Open in its own tab</a></header>
+        <iframe id="models-frame" title="Metric dashboard of the training stages" loading="lazy"></iframe>
+        <p class="note" id="models-note" hidden>reports/dashboard.html is missing: run train.bat dashboard.</p>
+      </article>
+    </section>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip" hidden></div>
+<script src="/static/charts.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

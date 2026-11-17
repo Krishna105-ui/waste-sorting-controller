@@ -66,6 +66,7 @@ async function start() {
   $("run").addEventListener("click", run);
   $("stop").addEventListener("click", async () => { await invoke("stop"); setStatus("Stopping..."); });
   $("path").addEventListener("keydown", (e) => { if (e.key === "Enter" && !$("run").disabled) run(); });
+  $("open-live").addEventListener("click", openLive);
   $("open-dashboard").addEventListener("click", () => openPath("reports/dashboard.html"));
   $("open-outputs").addEventListener("click", () => openPath("outputs"));
   $("open-run").addEventListener("click", () => lastRun && openPath(lastRun.out_dir));
@@ -79,6 +80,7 @@ async function start() {
     if (!info.detector) problems.push("No trained detector (models\\detect\\selected.json): run train.bat first.");
     if (problems.length) { $("problem").textContent = problems.join(" "); $("problem").hidden = false; }
     $("open-dashboard").disabled = !info.dashboard;
+    $("open-live").disabled = !!info.problem;
   } catch (e) {
     $("problem").textContent = String(e);
     $("problem").hidden = false;
@@ -93,6 +95,21 @@ async function browse() {
     const picked = await invoke("pick_path", { kind });
     if (picked) $("path").value = picked;
   } catch (e) { setStatus(String(e), true); }
+}
+
+async function openLive() {
+  // the dashboard's server loads in a few seconds; its page then opens in its own window
+  $("open-live").disabled = true;
+  setStatus("Starting the live dashboard...");
+  try {
+    const url = await invoke("open_live_dashboard", { cpu: $("cpu").checked });
+    setStatus(url === "already open" ? "The live dashboard is open in its own window" : `Live dashboard: ${url}`);
+  } catch (e) {
+    setStatus(String(e), true);
+    $("log-details").open = true;
+  } finally {
+    $("open-live").disabled = !info || !!info.problem;
+  }
 }
 
 async function openPath(path) {

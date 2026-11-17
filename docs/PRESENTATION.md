@@ -119,11 +119,15 @@ they differ from error-correction learning.
   ResNet-18 from scratch 0.477; baseline 0.252
 - Transfer learning worth +0.137 (interval +0.103 to +0.169)
 - GoogLeNet beats ResNet-18 with half the parameters
+- Grad-CAM shows where a classifier finds evidence, and was tested: greying the 20% of a crop the
+  heatmap ranks highest costs GoogLeNet 0.29 of its confidence, a random 20% only 0.11
 
-**Figure:** `reports/classify/benchmark_test_f1.png`
+**Figure:** `reports/classify/benchmark_test_f1.png`; for the last point `docs/figures/live_dashboard_xai.jpg`
+(a confident error: a printed packet called cardboard, the evidence on the print)
 
 **Notes:** Intervals come from resampling whole objects, because the crops of one object are not
-independent.
+independent. A heatmap shows where the evidence is, not that it is right: a confident error has a
+confident heatmap.
 
 ---
 
@@ -179,10 +183,13 @@ run, on the validation diagnosis.
 - Purity error 4.99 points per 5 s window
 - Alerts: 4 of 4 due raised, but 6 false in 140 s of footage (≈2.6 per minute)
 - Counting: 713 of 839; metal 1 of 16
+- A live plant dashboard runs the same chain: purity, alerts, forecast warnings, history of runs,
+  explanations, PDF and CSV exports
 
-**Figure:** the dashboard's quality-control section (screenshot)
+**Figure:** `docs/figures/live_dashboard_overview.jpg`, or the metric dashboard's quality-control section
 
-**Notes:** Speed is not the problem; the rare contaminants and the false alerts are.
+**Notes:** Speed is not the problem; the rare contaminants and the false alerts are. Every number on
+the live dashboard is measured on the run being shown; nothing is simulated.
 
 ---
 
@@ -217,8 +224,8 @@ model.
 ### 15. Engineering and reproducibility
 
 **On the slide:**
-- Everything through batch files: `setup.bat`, `train.bat`, `run.bat`, `test.bat`
-- 270 tests: hand-computed unit tests, and artifact tests that re-derive every stored choice and result
+- Everything through batch files: `setup.bat`, `train.bat`, `run.bat`, `dashboard.bat`, `test.bat`
+- 324 tests: hand-computed unit tests, and artifact tests that re-derive every stored choice and result
 - Decision rules written down before each run; the test split never used to choose
 - About 10.5 GPU hours of training on one laptop; seeds and versions pinned
 

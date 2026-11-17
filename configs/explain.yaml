@@ -1,0 +1,41 @@
+# Stage "explain": Grad-CAM for the crop classifiers, and whether its heatmaps can be trusted.
+# Everything here was fixed before the stage was run (2026-11-17).
+
+# The classifiers that are explained: the runs the stage "classify" selected for these groups.
+models: [resnet18_imagenet, googlenet_imagenet]
+
+# Grad-CAM is computed on two stages of each network: "last" (4 x 4 for a 128 x 128 crop; there it
+# equals the class activation map exactly) and "previous" (8 x 8, finer, a first-order approximation).
+stages: [last, previous]
+
+# Deletion test. For every crop the pixels the heatmap ranks highest are replaced by the fill colour
+# and the probability of the class the network had predicted is read again. The control replaces a
+# region of the same area and the same blob-like shape, placed at random: a random map on the same
+# grid, enlarged the same way. Both ways put the same amount of unnatural grey into the crop, so the
+# difference between them is due to WHERE the heatmap points, not to the masking itself.
+# The keep test is the mirror image: only that region is kept, the rest is filled.
+deletion:
+  fractions: [0.1, 0.2, 0.3, 0.5]     # share of the crop's pixels that is replaced (or kept)
+  headline_fraction: 0.2
+  fill: imagenet_mean                 # zero after the input normalisation
+  bootstrap: 2000                     # resamples of whole objects for the 95% intervals
+  seed_offset: 1117                   # added to the project seed for the random maps
+
+# Which stage the dashboard shows first: the one whose heatmap removes more probability than its random
+# control on the VALIDATION crops at the headline fraction, averaged over the classifiers. The test
+# crops are scored afterwards and take no part in this choice.
+selection:
+  split: val
+  report_split: test
+
+# The case bank: test crops kept with the models so that the dashboard's "Explainable AI" page also
+# works where the prepared data are absent (the submission zip). Per classifier, one crop per object:
+cases:
+  confident_errors: 40        # wrong, ordered by the confidence in the wrong class
+  uncertain: 40               # lowest top confidence, right or wrong
+  correct_per_class: 3        # right, highest confidence: what an easy case looks like
+
+figures:
+  difficult: 8                # confident errors shown in the report (of the first classifier in `models`)
+
+batch_size: 128

@@ -25,7 +25,7 @@ material an object appears to be, not whether it can be recycled.
 | Computer | Windows 10 or 11. An NVIDIA GPU is optional for running (the CPU manages 8 frames per second; the footage has 5) and needed in practice for training (developed on an RTX 3050 Laptop GPU with 4 GB) |
 | Python | 3.11, started as `py -3.11` (the Python launcher that comes with python.org installers) |
 | Disk | about 2.5 GB: the prepared data (2.2 GB), the code and reports (about 100 MB) and the weights the application needs; all trained weights take about 0.7 GB, and the raw datasets about 18 GB more |
-| Trained weights | the application needs `models\detect\wasteyolo_r18est.pt` and the files of `models\lstm_det\` (about 59 MB), next to the `selected.json` files of `models\detect\` and `models\qc\`. Weight files are **not in the Git repository**; they come with the submitted folder, or `train.bat` makes them (section 6) |
+| Trained weights | the application needs `models\detect\wasteyolo_r18\best.pt` and the files of `models\lstm_det\` (about 59 MB), next to the `selected.json` files of `models\detect\` and `models\qc\`. Weight files are **not in the Git repository**; they come with the submitted folder, or `train.bat` makes them (section 6) |
 | Datasets | only for training and for the demo scene: ZeroWaste-f and SortWaste, in the folders named in `configs/datasets.yaml` (next to the project folder; see `docs/DATASET_CARD.md` section 1) |
 
 ## 3. Installation
@@ -66,8 +66,9 @@ opens a window (the first start builds it, about 5 to 10 minutes; see `gui/READM
    annotated frame appear when the run ends; **Open video** plays the whole annotated video. **Stop**
    ends a run; the log of the run is at the bottom.
 
-The buttons at the top open the metric dashboard and the outputs folder. The GUI runs the same program
-as `run.bat` below, so everything in sections 4.1 and 5 applies to it.
+The buttons at the top open the live dashboard (section 4.2) in a window of its own, the metric
+dashboard and the outputs folder. The GUI runs the same program as `run.bat` below, so everything in
+sections 4.1 and 5 applies to it.
 
 ### 4.0.1 From the command prompt
 
@@ -75,8 +76,8 @@ as `run.bat` below, so everything in sections 4.1 and 5 applies to it.
 run.bat
 ```
 
-opens a menu: 1 demo, 2 a video or a folder of frames, 3 one image, 4 the webcam, 5 quit. The modes
-can also be started directly:
+opens a menu: 1 demo, 2 a video or a folder of frames, 3 one image, 4 the webcam, 5 the live
+dashboard (section 4.2), 6 quit. The modes can also be started directly:
 
 | Command | What happens |
 |---|---|
@@ -96,7 +97,7 @@ Options for every mode:
 | `--limit N` | stop after N frames |
 | `--index N` | which camera (camera mode) |
 
-**Paths with spaces:** on the command line put them in quotes (`run.bat image "C:\my imageselt.png"`). In the
+**Paths with spaces:** on the command line put them in quotes (`run.bat image "C:\my images\belt.png"`). In the
 menu, type or paste the path as it is; a path pasted with "Copy as path" or dragged into the window, in
 quotes, works too.
 
@@ -122,6 +123,68 @@ above; on a desk most detections will be wrong. The application says so when the
   On the test footage every due alert was raised, but more than half of the alerts were false
   (about 2.6 per minute): treat the banner as a prompt to look or sample, not as a verdict.
 
+### 4.2 The live plant dashboard
+
+```bat
+dashboard.bat
+```
+
+(or `run.bat dashboard`, item 5 of the menu, or **Live dashboard** in the GUI) starts a small web
+server on this computer only and opens its page in the browser, at `http://127.0.0.1:8765` (if that
+port is taken, the next free one; the console prints the address). It runs the same chain as
+`run.bat`, frame by frame, and shows what it measures while the run goes on. Start the demo scene with
+the button at the top right, or choose a source on the **Live monitor** page.
+
+![The live dashboard's Overview after the demo scene](figures/live_dashboard_overview.jpg)
+
+*Overview after the demo scene, played 4 times faster (2026-11-17): 160 objects counted, purity of
+the last 5 s 69% (mean of the run 70.1%), two contamination alerts (shaded in the purity chart) and
+two forecast warnings.*
+
+| Page | What it shows |
+|---|---|
+| Overview | four figures (objects counted, purity score, processing speed, sorting efficiency), each with its trend and, where there is one, the change against the previous run of the same target stream; the purity of the last 5 s with the alert line and the LSTM's forecast; the latest alerts; objects counted per 5 s; the live frame; the objects per material |
+| Live monitor | the annotated frame as large as it fits; the run's settings: source (demo scene, video file, folder of frames, webcam, one image), target stream, playback speed, CPU; Start and Stop |
+| Alerts | the alert log: every contamination alert (when, how long, purity at its start and its worst, the main contaminants in the window), every forecast warning (and whether an alert followed within 2 s), the run's own notes; filters; CSV |
+| Analytics | the run over time (purity and forecast, objects counted, objects per frame, processing speed) and every saved run for the same target stream: mean purity, sorting efficiency, time in alert, objects counted |
+| Explainable AI | Grad-CAM heatmaps of the two fine-tuned crop classifiers: on any test crop (filters: errors, uncertain, where the classifiers disagree, correct; by true and predicted class) or on the objects of the frame on the belt; the heatmap of the predicted class, of the true class, or of any class clicked; the probabilities of both classifiers |
+| Reports | the exports of this run and of every saved run, also those made by `run.bat`: a PDF report (3 pages), per-frame data, material counts and the alert log as CSV, the annotated video |
+| Model metrics | the metric dashboard of `train.bat dashboard` |
+
+The numbers are defined on the page (the `i` button of each figure) and in the CSV files:
+
+| Figure | Definition |
+|---|---|
+| Objects counted | tracks the tracker confirmed, each object once |
+| Purity score | target-stream objects / all objects seen in the last 25 frames (5 s of the footage); the alert rule watches it |
+| Sorting efficiency | target-stream objects / all objects counted since the start. On a belt meant to carry the target stream every other object is a sorting error. Like the purity a count of objects in images, never a mass |
+| Processing FPS | 1000 / median milliseconds of the chain per frame (detector, tracker, monitor, drawing) over the last 25 frames |
+| Contamination alert | contaminants above 35% of the objects in the last 25 frames; one alert per run of consecutive frames in alert |
+| Forecast warning | the LSTM's forecast of the next 2 s is below the alert line while no alert is on; warnings closer together than 2 s count as one |
+
+**Processing speed and playback.** "Real time" plays the stream at its own 5 frames per second, as a
+belt camera would. Between frames the laptop's GPU then drops to a low-power state, so each frame
+takes longer: on 2026-11-17 the demo scene needed about 86 ms per frame in real time and 22 to 29 ms
+when played 4 times faster. What counts is that the processing speed stays above the stream's frame
+rate; the Overview says by how much.
+
+![The Explainable AI page on a confident error](figures/live_dashboard_xai.jpg)
+
+*Explainable AI on ResNet-18's most confident test error: a printed soft-plastic packet called
+cardboard (95%). The evidence for cardboard lies on the printed surface; there is none for the true
+class. Greying the 20% of the crop the heatmap ranks highest lowers the confidence to 0.71; a random
+20% leaves it at 0.97.*
+
+**Explanations.** A heatmap is a 4 × 4 grid (last stage) or 8 × 8 (the stage before) enlarged to the
+crop: it marks a part of the crop, not single pixels, and it shows where a classifier found evidence,
+not that the evidence is right. How far the heatmaps can be trusted is measured in
+`reports/explain/EXPLAIN_REPORT.md`. The heatmaps explain the crop classifiers; the application labels
+objects with the detector, so on the belt they are a second opinion.
+
+**Stopping.** **Quit** at the bottom left (a run in progress is stopped and saved), Ctrl+C in the
+console, or closing the GUI's dashboard window. The server answers only on 127.0.0.1 and refuses
+requests that come from other web pages.
+
 ## 5. What it writes
 
 Every run creates `outputs\<mode>_<name>_<date>_<time>\`:
@@ -137,6 +200,13 @@ Every run creates `outputs\<mode>_<name>_<date>_<time>\`:
 The CSV files open in any spreadsheet program; a quality record can be built from `summary.json`
 per run, and every alert can be traced back to the boxes behind it in `detections.csv`.
 
+A run of the live dashboard is saved as `outputs\dashboard_<mode>_<name>_<date>_<time>\`, with
+`annotated.mp4`, `preview.png`, `summary.json` (the keys above and the dashboard's own: sorting
+efficiency, processing speed, alerts raised, forecast warnings), `frames.csv` (the columns above plus
+the time, `window_full`, `forecast_alert_probability`, `chain_ms` and the objects counted so far per
+class, `unique_<class>`), `classes.csv` (objects counted per material) and `alerts.csv` (the alert
+log). The PDF report is written as `report.pdf` when it is exported.
+
 ## 6. Training it again
 
 All training runs through `train.bat`. Stages run in order and skip what has finished, so the same
@@ -149,7 +219,7 @@ train.bat help         :: every stage with its run time and outputs
 train.bat detect       :: one stage
 train.bat qc --force   :: run a finished stage again
 train.bat smoke        :: every stage on a small subset, to check the installation (about 15 minutes)
-test.bat               :: all 270 tests (about a minute)
+test.bat               :: all 324 tests (about a minute and a half)
 ```
 
 | Stage | Makes | Time on the development laptop |
@@ -163,6 +233,7 @@ test.bat               :: all 270 tests (about a minute)
 | `qc` | the settings the application uses: threshold, tracker, forecaster | 3 minutes |
 | `vae` | the conditional VAE and its study | about 30 minutes |
 | `evaluate`, `robustness` | speed, counting, robustness | minutes |
+| `explain` | Grad-CAM for the crop classifiers, the test of how far it can be trusted, and the crops the live dashboard's "Explainable AI" page offers where the prepared data are absent | about 9 minutes |
 | `dashboard` | `reports\dashboard.html`: every headline number in one page | seconds |
 
 **Long runs:** start `train.bat` in its own Command Prompt window, close the browser and other large
@@ -187,7 +258,8 @@ data, not typed in by hand. Each stage writes its report to `reports/<stage>/`.
 | `CUDA out of memory` while training | close other programs that use the GPU; never run two GPU stages at once |
 | a long training run stops without an error | it was ended from outside, for example when the computer ran short of memory; close other programs and run the same command again to continue |
 | the demo is slow | without `--show` it runs at about 29 frames per second on the GPU; drawing the window slows it to about 13 |
-
+| the dashboard page says "The dashboard has stopped" | its server was ended (Quit, Ctrl+C, the console closed): start `dashboard.bat` again |
+| "Explanations are not available" on the Explainable AI page | the stage `explain` has not run, or the classifiers' weights are missing: run `train.bat explain` |
 ## 8. Limits to keep in mind
 
 - It was trained on one plant's belt. On another belt, camera or lighting it must be retrained on

@@ -818,3 +818,43 @@ scenes the belt tracker counted 414 objects for 413 (the default IoU tracker 1,1
   detector did not change, yet its median time moved from 14.4 to 15.0 ms (GPU fp32), 17.6 to
   21.2 ms (GPU fp16) and 126.9 to 118.7 ms (CPU): run-to-run variation on the laptop, which is
   most of the drop in frames per second. Both targets are still met (44.2 frames/s, 110 MiB).
+
+## X-01: Grad-CAM for the crop classifiers, and whether its heatmaps can be trusted (2026-11-17)
+
+**Question.** The student asked for explanations on the live dashboard (2026-11-17). Grad-CAM can
+be computed for any convolutional classifier, but does its heatmap point at what the network uses,
+or would any region of the same size do as well?
+**Setup** (fixed before the run; `configs/explain.yaml`, `tools/run_explain.py`,
+`wsc/explain/gradcam.py`). The two fine-tuned classifiers the stage `classify` selected
+(`resnet18_imagenet_lr0.01`, `googlenet_imagenet_lr0.03`); Grad-CAM on the last stage (4 x 4 for a
+128 x 128 crop, where it equals the class activation map exactly, unit-tested) and on the stage
+before it (8 x 8, an approximation). Deletion test: the 10, 20, 30 or 50% of each crop the heatmap
+of the predicted class ranks highest is replaced by the ImageNet mean colour and the probability of
+that class read again; the control replaces a region of the same area and the same blob shape,
+from a random map on the same grid. Keep test: the mirror image. All 3,384 validation and 3,314 test
+crops; 95% intervals from 2,000 resamples of whole objects. Rule for the stage the dashboard shows
+first: the larger mean advantage over the random region on **validation** at 20%. Nothing is trained.
+**Result** (`train.bat explain`, 2026-11-17, about 9 minutes on the GPU; `reports/explain/`; the
+same numbers as the first run of the stage's code that morning). Test crops, 20% replaced:
+
+| classifier | heatmap of | probability lost: heatmap region | random region | difference (95% interval) |
+|---|---|---|---|---|
+| ResNet-18 | last stage | 0.221 | 0.084 | +0.137 (+0.126 to +0.149) |
+| ResNet-18 | stage before | 0.250 | 0.151 | +0.098 (+0.088 to +0.110) |
+| GoogLeNet | last stage | 0.291 | 0.108 | +0.183 (+0.170 to +0.197) |
+| GoogLeNet | stage before | 0.230 | 0.188 | +0.043 (+0.031 to +0.054) |
+
+- Validation decided the stage shown first: last stage +0.139, stage before +0.057 (mean of the two
+  classifiers): **the last stage** (`models/explain/selected.json`).
+- Case bank for the dashboard where the prepared data are absent: 194 test crops (per classifier 40
+  confident errors, 40 uncertain, 3 correct per class), `models/explain/case_bank.npz`, 6.7 MiB.
+**Reading.** Every heatmap removes more of the predicted class's probability than a random region of
+the same area, and every interval excludes zero, so the heatmaps point at evidence the networks use.
+The coarse last-stage maps beat the finer maps of the stage before, most clearly for GoogLeNet
+(+0.183 against +0.043): finer is not more faithful here. The test compares with chance only; it
+does not show that a heatmap is the best explanation, and the grey fill is unlike anything in
+training (the random control shares that flaw, so the difference stands). The heatmaps explain the
+crop classifiers; the application labels objects with the detector, so on the belt they are a
+second opinion. A separate check (`tests/test_dashboard_explain.py`) cuts six stored test crops
+again from their raw frames with the dashboard's own crop code and gets them pixel for pixel, so
+the objects the dashboard explains are cut the way the classifiers were trained.

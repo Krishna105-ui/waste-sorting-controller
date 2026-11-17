@@ -1,11 +1,20 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-16, 21:30. The student's two decisions on Q-01 are carried out (Q-02, commit `ad5aeb3`): the application is back on the single score threshold 0.7, and a new tracker follows the belt's motion; `qc` and `evaluate` rerun; 254 tests pass with none skipped. `run.bat` tried with the trained models (demo, window, video, image modes); labels now drawn on a filled box. No decision is open.
+Last updated: 2026-11-17, 20:40. On the student's request of 2026-11-17: a **live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`) with CSV and PDF exports, **Grad-CAM explanations** tested by a deletion test (new stage `explain`, X-01), and a dark professional look; the GUI opens the dashboard in its own window. All seven pages checked in screenshots with a real demo run; 324 tests pass with none skipped. Not yet committed: waiting for the student's go-ahead. No decision is open.
 
 ## Current phase
 
-**All thirteen pipeline stages have run in full** (the last added, `dashboard`, on 2026-11-16 at 23:23).
+**All fourteen pipeline stages have run in full** (the last added, `explain`, through `train.bat` on 2026-11-17 at 20:15; `dashboard` rerun at 20:15).
+
+- **Live plant dashboard and explanations (2026-11-17, the student's request):** a local page that runs
+  the application chain on the demo scene, a video, a folder of frames, the webcam or one image, and
+  shows the objects counted, purity, sorting efficiency, processing speed, alerts and forecast
+  warnings as they are measured, the run over time and every saved run, Grad-CAM heatmaps, and
+  exports (PDF report, CSV files, annotated video). Grad-CAM was tested before it was shown: with 20%
+  of a test crop replaced, the heatmap's region costs GoogLeNet 0.291 of the predicted class's
+  probability against 0.108 for a random region (ResNet-18 0.221 against 0.084); every interval of
+  the difference excludes zero (X-01).
 
 - **Classification (week 4):** 21 GPU runs; the selected GoogLeNet reaches test macro-F1 0.655
   against 0.252 for the week-2 baseline.
@@ -70,7 +79,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Hardware and software inspection | `docs/DESIGN.md` section 1 | `setup.bat` |
 | Dataset audit, dataset card | `reports/dataset_audit/`, `docs/DATASET_CARD.md` | `train.bat audit` (17 s from cache) |
 | GPU feasibility probe | `reports/hardware/` | `train.bat probe` (about 25 min) |
-| Batch stage runner, environment check | `train.bat` (13 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
+| Batch stage runner, environment check | `train.bat` (14 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
 | Data preparation (week 1) | `tools/prepare_data.py`, `reports/prepare/PREPARE_REPORT.md` | `train.bat prepare` (100 s) |
 | Neurons, MLP with hand-written backpropagation, gradient checks, tensor sandbox, SVD, baseline classifiers (week 2) | `wsc/fundamentals/`, `wsc/tensor_math/`, `reports/fundamentals/` | `train.bat fundamentals` (about 7 min) |
 | Optimizer, activation and initialization studies; Hebb, Oja, competitive learning, delta rule, RBM, Hopfield (week 3) | `wsc/learning_rules/`, `reports/learning/` | `train.bat learning` (about 1 min) |
@@ -84,9 +93,11 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | **End-to-end evaluation (week 7)**: speed of the whole chain, tracker counts, forecaster on detector features | `reports/benchmarks/BENCHMARK_REPORT.md` (2 figures), E-01, Q-02 | `train.bat evaluate` (about 1 min); `tests/test_evaluate_artifacts.py` passes |
 | **Robustness and error analysis (week 8)**: corruptions, cross-dataset, recall by size, class confusion, failure frames | `reports/robustness/ROBUSTNESS_REPORT.md` (1 figure, 4 failure frames), R-01 | `train.bat robustness` (4 min); `RobustnessArtifactsTest` in `tests/test_robustness.py` passes |
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
-| Unit tests: 270, all passing, none skipped | `tests/` (29 files) | `test.bat` (1 min) |
+| **Grad-CAM for the crop classifiers, with a deletion test against a random region** (2026-11-17) | `wsc/explain/`, `reports/explain/EXPLAIN_REPORT.md` (3 figures), `models/explain/` (stage choice, case bank of 194 crops), X-01 | `train.bat explain` (9.3 min); `tests/test_gradcam.py`, `tests/test_explain_artifacts.py` pass |
+| **Live plant dashboard** (2026-11-17): overview, live monitor, alerts, analytics with history, explainable AI, reports (PDF, CSV, video), model metrics | `wsc/dashboard/`, `dashboard.bat`, `run.bat dashboard`, the GUI's **Live dashboard** button | `dashboard.bat`; `tests/test_dashboard_session.py`, `test_dashboard_server.py`, `test_dashboard_explain.py` pass; all 7 pages checked in headless-Edge screenshots with a demo run |
+| Unit tests: 324, all passing, none skipped | `tests/` (35 files) | `test.bat` (about 75 s) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
-| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02 | |
+| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02, X-01 | |
 
 ## Measurements made so far
 
@@ -192,6 +203,17 @@ the annotated boxes it counts 867 objects for 866 (Q-02).
 0.206. Another plant (ZeroWaste-f, coarse classes): 0.057 against 0.323. Annotated `metal` boxes:
 3% detected as metal, 26% as `ecal`, 62% missed.
 
+**Explanations** (2026-11-17, `reports/explain/`, X-01). Deletion test on 3,314 test crops, 20% of
+each crop replaced: probability of the predicted class lost with the heatmap's region against a
+random region of the same area, ResNet-18 last stage 0.221 / 0.084 (difference +0.137, interval
++0.126 to +0.149), stage before 0.250 / 0.151; GoogLeNet last stage 0.291 / 0.108 (+0.183, +0.170 to
++0.197), stage before 0.230 / 0.188. The last stage is shown first (validation: +0.139 against +0.057).
+
+**Live dashboard, demo scene** (2026-11-17, played 4 times faster): 195 frames, 160 objects counted
+(51 contaminants), mean purity 70.1%, sorting efficiency 68.1%, 2 contamination alerts (90 frames in
+alert) and 2 forecast warnings, one followed by an alert; 34.0 frames/s at the end (29.4 ms per frame).
+The same numbers as `run.bat demo`, as the dashboard runs the same chain.
+
 **Hardware**: every planned network fits in the 4 GB GPU with mixed precision. Peak GPU memory:
 classifiers 0.6 to 1.6 GB, detectors 1.2 to 2.1 GB allocated in the full runs, multi-task
 segmentation 2,776 MiB peak in its full run (S-00, S-01).
@@ -200,7 +222,10 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 270 unit tests | all passed (2026-11-16, 23:30), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 324 unit tests | all passed (2026-11-17, 20:30), none skipped: every artifact test checks the stored results of its stage |
+| ... live dashboard and explanations (53 tests, 2026-11-17) | Grad-CAM equals the class activation map on three architectures and adds up to the score minus the bias, a two-map network by hand; the dashboard's alert and forecast events, KPIs, buckets and columns on hand-made tables; a scripted run (no model) measured, saved, read back, exported as CSV and a 3-page PDF, stopped, failing; the server refuses other host names, POSTs from other pages or without JSON, paths outside its folders and run names that are not plain; the crop window equals that of `prepare`, and six stored test crops are cut again from their raw frames pixel for pixel; the case filters; explanations with the trained classifiers; the stored results of the stage `explain` re-derived (differences, stage choice on validation, case bank as a copy of tagged rows and of the prepared crops, numbers in the report); no control character in any text file |
+| Live dashboard, every page (2026-11-17) | a demo run at 4x, then headless-Edge screenshots of the 7 pages: numbers as `run.bat demo`. Found and fixed: "-0" on the lowest axis tick (a negative zero from the tick arithmetic); a stat label and its value split over two lines; alert purities rounded to "65%" right at the 65% alert line (now one decimal); the Explainable AI page's link to a crop cleared its own argument before using it ("i must be a whole number"); class names cut short in the crop captions; the frame tab's "frame 194" counted from 0 while the live page counts from 1 |
+| GUI with the **Live dashboard** button (2026-11-17) | rebuilt, no warnings; 4 Rust tests pass (the new one: the address read from the server's console, refused unless on 127.0.0.1); the server starts with the GUI's exact command line and prints the line the GUI reads. The window itself cannot be seen from the Claude Code session (problem of 2026-11-17 in deliverable 12): **the student's check is pending** |
 | ... stage `qc` (14 + 5 tests) | the detection filter, motion tracking, the belt shift (common shift against entering and leaving objects, median refinement, fallback to the last shift) and the belt tracker (objects that move more than their size, missed frames), windows with annotation targets, greedy matching, F1 per threshold and the count-error breakdown on hand-made cases; every stored choice re-derived from the validation numbers by the rules of `configs/qc.yaml` |
 | ... weeks 1 to 3 (111 tests) | gradient checks, optimizer rules, learning rules, prepared data, from-scratch rule, stored results |
 | ... classifiers and convolution | ImageNet weights load into the own definitions (11,689,512 and 6,624,904 values); 3D convolution against a loop |
@@ -317,6 +342,16 @@ prepared SortWaste frames).
     prepared crops, which the zip leaves out. The markers are now packed, the two tests skip with a
     message, and the unpacked copy passes `test.bat` (270 tests, 21 skipped) and runs the
     application on a belt image with the same result as the original folder.
+28. **The live dashboard's processing speed was about four times lower when the demo played in real
+    time** (2026-11-17): 86 ms per frame at the footage's 5 frames per second against 22 to 29 ms when
+    played 4 times faster, with the same chain on the same frames. Between frames the laptop's GPU
+    drops to a low-power state and each frame then starts slowly. Not hidden: the dashboard shows the
+    speed as measured, defines it, and states the reason and the comparison with the stream's own
+    frame rate (USER_GUIDE 4.2, REPORT 7.3).
+29. **Three paths in README.md and docs/USER_GUIDE.md held a backspace character** where `\b` was
+    meant (found 2026-11-17 while editing): the documented weight file read
+    `wasteyolo_r18` + backspace + `est.pt`, which does not exist. Fixed, and `tests/test_text_files.py`
+    now fails on any control character in a text file of the repository.
 
 ## Outstanding issues
 
@@ -347,26 +382,26 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (2026-11-16); 270 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (the last, `explain`, on 2026-11-17); 324 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (270 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (324 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
 | 9 | LSTM temporal monitoring module | **completed and tested**: on annotation features (T-01) and retrained on detector features (Q-02: 7.12 points against 8.27 for persistence; Q-01 had tied) |
 | 10 | VAE/GAN module | **completed and tested** (V-01, V-02); the samples are not recognisable as their class and do not help the classifier, which the report states |
 | 11 | Purity and contamination controller | **completed and tested**, settings chosen on validation (Q-01, Q-02) and the student's threshold decision: all 4 due test alerts raised (6 false); belt-motion tracker, 713 of 839 objects counted. Measured weaknesses: objects the detector misses at 0.7 (metal 1 of 16, pead 146 of 217), false alerts |
-| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32. A graphical front end (`gui.bat`, Tauri: Rust and a web view) added on the student's request on 2026-11-17: built, started, 3 Rust unit tests pass; the student's check of the window is pending |
+| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32. A graphical front end (`gui.bat`, Tauri: Rust and a web view) added on the student's request on 2026-11-17: built, started, 4 Rust unit tests pass; the student's check of the window is pending. The **live plant dashboard** (`dashboard.bat`, `run.bat dashboard`, the GUI's **Live dashboard** button; the student's request of 2026-11-17): **completed and tested** in the browser (every page with a demo run; 53 tests); in the GUI's window the student's check is pending |
 | 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
-| 15 | Confusion matrices and metric visualizations | **completed**: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); the metric dashboard (2026-11-16): `reports/dashboard.html`, built by the stage `dashboard` from the stored results of every stage (`tools/build_dashboard.py`, `tests/test_dashboard.py`) |
+| 15 | Confusion matrices and metric visualizations | **completed**: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); the metric dashboard (2026-11-16): `reports/dashboard.html`, built by the stage `dashboard` from the stored results of every stage (`tools/build_dashboard.py`, `tests/test_dashboard.py`; with the Grad-CAM test since 2026-11-17); Grad-CAM figures (`reports/explain/`, 3); the live dashboard's charts of each run and of every saved run, and its PDF report per run |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | **completed** (2026-11-16): `docs/MODEL_CARD.md` (the deployed detector and forecaster with their settings; the other trained models in its section 10); designs in `docs/DESIGN.md` section 3; each model in its report and in `docs/REPORT.md` |
 | 18 | Technical report | **completed** as a complete draft (2026-11-16), awaiting the student's review: `docs/REPORT.md`, a summary and 13 chapters mapped to the compendium's rubric, every number traced to a stage report or experiment-log entry |
-| 19 | Architecture diagram | **completed** (2026-11-16): `docs/DESIGN.md` section 4, as built: the stage pipeline, the application chain and the package imports (Mermaid; render on GitHub or in a Markdown viewer with Mermaid) |
-| 20 | Experiment log | partially implemented (`docs/EXPERIMENT_LOG.md`: 28 entries; week 8 entries follow) |
+| 19 | Architecture diagram | **completed** (2026-11-16, updated 2026-11-17 with the stage `explain` and the live dashboard): `docs/DESIGN.md` section 4, as built: the stage pipeline, the application chain, the live dashboard and the package imports (Mermaid; render on GitHub or in a Markdown viewer with Mermaid) |
+| 20 | Experiment log | **completed** (`docs/EXPERIMENT_LOG.md`: 30 entries, the last X-01 of 2026-11-17) |
 | 21 | Demonstration instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` (every mode, the window, the outputs) and `demo/DEMO_PLAN.md` (preparation, a 13-shot list of about 7 minutes with what to say, what not to do); the video itself is recorded by the student |
 | 22 | Individual contribution record | partially implemented: `docs/CONTRIBUTION.md` drafted 2026-11-17 (how the work was done, with the AI assistant's role stated plainly; the student's recorded decisions with sources); sections 3 (the student's own account) and 4 (the declaration of AI assistance) await the student |
 | 23 | Reproducibility instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` sections 2, 3 and 6, `docs/REPORT.md` 13.3; seeds, pinned `requirements.txt`, `setup.bat`, `train.bat`, `test.bat` |
@@ -381,6 +416,7 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
 | 18 Nov | chapters 9 to 13 and the summary; model card; user guide (all done on the 16th) |
 | 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content (all done on the 16th) |
+| 17 Nov (added) | the student's request: live plant dashboard, Grad-CAM, the dark look (done; **commit after the student's go-ahead**); the student checks **Live dashboard** in the GUI |
 | 20 Nov | contribution record (drafted on the 17th; needs the student's own account), review of every document, `train.bat smoke` and `test.bat`, final commit; the submission zip (`package.bat`, written on the 17th; rebuild it after the last commit) |
 | 21 Nov | submission |
 

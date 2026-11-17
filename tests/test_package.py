@@ -28,6 +28,13 @@ class SelectionTest(unittest.TestCase):
             if "_smoke/" not in rel and not rel.startswith("models/pretrained/"):
                 self.assertIn(rel, self.set, rel)
 
+    def test_the_dashboards_case_bank_goes_in(self):
+        # git-ignored (dataset crops), but the live dashboard's explanations need it without the prepared data
+        bank = REPO / "models" / "explain" / "case_bank.npz"
+        if bank.is_file():
+            self.assertIn("models/explain/case_bank.npz", self.set)
+        self.assertIn("models/explain/case_bank.npz", self.pkg.REQUIRED)
+
     def test_finished_stage_markers_go_in(self):
         for p in (REPO / "reports" / ".stages").glob("*.done"):
             self.assertIn(p.relative_to(REPO).as_posix(), self.set)

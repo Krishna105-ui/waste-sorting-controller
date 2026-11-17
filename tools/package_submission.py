@@ -33,7 +33,9 @@ TOP = "WasteSortingController"
 
 EXTRA = ["demo/sortwaste_test_scene.mp4", "gui/WasteSortingGUI.exe"]
 REQUIRED = ["models/detect/selected.json", "models/qc/selected.json", "models/lstm_det/selected.json",
-            "run.bat", "train.bat", "test.bat", "docs/REPORT.md", "reports/dashboard.html"]
+            "run.bat", "train.bat", "test.bat", "dashboard.bat", "docs/REPORT.md", "reports/dashboard.html",
+            # the live dashboard's explanations without the prepared data (git-ignored, packed from models/)
+            "models/explain/selected.json", "models/explain/case_bank.npz"]
 # never packed, even if Git tracks a match (it does not today)
 EXCLUDE = ["data/processed/*", "data/processed_smoke/*", "outputs/*", "dist/*", "models/*_smoke/*",
            "models/qc/detections_*.npz", "models/pretrained/*", "gui/src-tauri/target/*", "gui/src-tauri/gen/*",

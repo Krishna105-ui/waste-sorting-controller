@@ -2,7 +2,7 @@
 
 For the demonstration video the compendium asks for (requirement CT10e). The student records it; this
 file says what to show, in what order, what to say, and which honest caveats belong in it. Target
-length: about 7 minutes. Every number to be said aloud is on `reports/dashboard.html`, so nothing has
+length: about 8.5 minutes. Every number to be said aloud is on `reports/dashboard.html`, so nothing has
 to be remembered.
 
 ## 1. Before recording
@@ -15,6 +15,7 @@ to be remembered.
 | Run `setup.bat` once and check that every line starts with `[ ok ]` | a failed check found during recording costs a retake |
 | Run `run.bat demo` once without recording | loads the models into the disk cache, so the recorded run starts at once |
 | Open `reports\dashboard.html` in the browser and leave the tab ready at the top | the numbers of the talk |
+| Close any live-dashboard page left open from earlier (its server may still be running: press Quit on it) | `dashboard.bat` then starts cleanly on port 8765 in shot 10 |
 | Open `docs\REPORT.md` in VS Code (or another Markdown viewer) at the Summary | for the problem statement and the recommendation |
 | Find the latest `outputs\demo_sortwaste_test_scene_...\annotated.mp4` | plays the demo at its real speed (the live window runs about 2.5 times faster than the 5 frames per second footage) |
 
@@ -29,16 +30,17 @@ voice with the laptop microphone in a quiet room, or record the screen first and
 | 1 | 0:00 | Title: the dashboard's heading, or a slide with the project name, your name and roll number, course CSAI3027P | what the project is: a quality controller for a waste-sorting belt, Project 07 |
 | 2 | 0:15 | `docs\REPORT.md`, section 1.1, then `docs\figures\app_frame_120.jpg` | the problem: a sorted stream is sold on its purity; checks are manual and late. The controller watches the belt with one camera, names each object's material, counts it once, reads the purity of the plastic stream over 5 s and raises an alert above 35% contaminants |
 | 3 | 0:50 | `docs\DATASET_CARD.md` section 4.3 | the data: SortWaste (two videos of a Portuguese plant, 8 classes, objects tracked) and ZeroWaste-f (a second plant, with masks). The audit found 140 objects in two official splits; the 115 training frames that showed them were removed before any training |
-| 4 | 1:25 | Command Prompt: `train.bat status` (13 stages done), then `test.bat` (cut the waiting; show the final "Ran 270 tests ... OK") | everything runs from batch files; 13 stages from audit to dashboard; the tests check the code on hand-computed cases and check every stored result against its report |
+| 4 | 1:25 | Command Prompt: `train.bat status` (14 stages done), then `test.bat` (cut the waiting; show the final "Ran 324 tests ... OK") | everything runs from batch files; 14 stages from audit to dashboard; the tests check the code on hand-computed cases and check every stored result against its report |
 | 5 | 2:05 | `reports\fundamentals\gradient_check_epsilon.png`, then `reports\learning\optimizer_paths.png` | the fundamentals are written from scratch in NumPy, and a test forbids PyTorch there; backpropagation agrees with finite differences to about 1e-10; the four optimizers on a ravine, and why Nesterov diverged in the first try |
 | 6 | 2:40 | Dashboard: acceptance tiles, then the classification and detection sections | five targets set before training, all met; GoogLeNet names the material with macro-F1 0.655 against 0.252 for the from-scratch baseline; the detector WasteYOLO-R18 finds objects with mAP@0.5 0.455 against a target of 0.45, and it is weakest on metal and cardboard, which have very few test objects |
 | 7 | 3:25 | Dashboard: stream monitor and VAE sections | the LSTM forecasts the next 2 s better than assuming nothing changes; the VAE's samples did not help the classifier, which a control experiment showed: the gain came from reweighting, not from the samples |
 | 8 | 4:00 | Command Prompt: `run.bat`, choose 1 (demo). The window opens and plays the scene. If the run is too fast to talk over, play `annotated.mp4` afterwards | point at a box: material, track number, score. The track number stays while the belt carries the object, about 60 px per frame. The bar: purity of the last 5 s, the 2 s forecast, objects counted. The red banner: an alert |
 | 9 | 5:05 | Dashboard: quality-control section (thresholds, tracker, objects counted per class) | the first tracker lost objects that move more than half their size per frame; the tracker that follows the belt counts 867 of 866 annotated objects and 713 of 839 on the detector's output. Honest part: all 4 due alerts were raised, but there were also 6 false ones in 140 s, and metal is counted once in 16 |
-| 10 | 5:50 | The demo's output folder: `summary.json` and `frames.csv` (open in Excel or Notepad) | every run writes a record an alert can be traced back to: one row per frame and per box |
-| 11 | 6:10 | Dashboard: robustness section | blur is the largest risk; on another plant the detector drops from 0.323 to 0.057, so it must be retrained for each plant |
-| 12 | 6:40 | `docs\REPORT.md` chapter 11, the recommendation | no-go for autonomous use (grading bales, stopping a line); go for a supervised pilot at one plant after retraining on its own footage, with alerts checked against people |
-| 13 | 7:05 | Dashboard heading | close: what was built, where the code, report and dashboard are |
+| 10 | 5:50 | `dashboard.bat`; on the page press **Start demo scene** (or on Live monitor choose playback "2 times faster"). On Overview while it runs: the four figures, the purity line crossing the alert line, the alerts appearing on the right. Then Explainable AI: one confident error, its heatmap for the predicted and for the true class. Then Reports: open the PDF report | the same chain as a plant dashboard: every number is measured on this run, nothing is simulated. The heatmap shows where the classifier found evidence for a class; a test showed those regions matter more than random ones of the same size (GoogLeNet loses 0.29 of its confidence when they are greyed out, 0.11 for a random region), but a heatmap is not proof that the evidence is right |
+| 11 | 7:00 | Reports, **Open the run's folder**: `summary.json`, `frames.csv`, `alerts.csv` (open in Excel or Notepad) | every run writes a record an alert can be traced back to: one row per frame, one per alert |
+| 12 | 7:20 | Metric dashboard (`reports\dashboard.html`): robustness section | blur is the largest risk; on another plant the detector drops from 0.323 to 0.057, so it must be retrained for each plant |
+| 13 | 7:50 | `docs\REPORT.md` chapter 11, the recommendation | no-go for autonomous use (grading bales, stopping a line); go for a supervised pilot at one plant after retraining on its own footage, with alerts checked against people |
+| 14 | 8:15 | Dashboard heading | close: what was built, where the code, report and dashboards are |
 
 ## 3. What not to do
 

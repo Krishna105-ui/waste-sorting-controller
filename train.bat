@@ -27,7 +27,7 @@ if %ERRORLEVEL% neq 0 exit /b 1
 if not exist "reports\.stages" mkdir "reports\.stages"
 
 rem Pipeline stages, in execution order. "train.bat" runs these.
-set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness dashboard"
+set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness explain dashboard"
 rem Stages that run only when named, e.g. "train.bat probe".
 set "OPTIONAL_STAGES=smoke probe"
 
@@ -183,6 +183,13 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_robustness.py"
 exit /b %ERRORLEVEL%
 
+:stage_explain
+rem GPU: Grad-CAM for the fine-tuned crop classifiers, deletion test, case bank -^> reports\explain\, models\explain\
+%WSC_PYTHON% "tools\run_explain.py"
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\plot_explain.py"
+exit /b %ERRORLEVEL%
+
 :stage_dashboard
 rem one page with the headline numbers of every stage, from their stored results -^> reports\dashboard.html
 %WSC_PYTHON% "tools\build_dashboard.py"
@@ -230,6 +237,10 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_robustness.py" --smoke
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\run_explain.py" --smoke
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\plot_explain.py" --smoke
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\build_dashboard.py" --smoke
 exit /b %ERRORLEVEL%
 
@@ -258,6 +269,8 @@ echo                    LSTM on detector features), ~3 min -^> reports\qc\, mode
 echo     vae            GPU: conditional VAE and the rare-class study, ~30 min -^> reports\vae\
 echo     evaluate       the whole chain on the test scenes: speed, counting, ~15 min -^> reports\benchmarks\
 echo     robustness     GPU: corruptions, another plant, error analysis, ~10 min -^> reports\robustness\
+echo     explain        GPU: Grad-CAM for the crop classifiers, deletion test, case bank for the
+echo                    live dashboard, ~9 min -^> reports\explain\, models\explain\
 echo     dashboard      one page with the headline numbers of every stage, seconds -^> reports\dashboard.html
 echo     (all training stages are resumable: an interrupted run continues from its last epoch)
 echo.
@@ -265,6 +278,6 @@ echo   Optional stages that exist (run only when named):
 echo     smoke          every stage on a small subset, ~15 min; needs "prepare" -^> *_smoke folders
 echo     probe          GPU feasibility of the planned networks, ~25 min -^> reports\hardware\
 echo.
-echo   The application is started with run.bat.
+echo   The application is started with run.bat, the live plant dashboard with dashboard.bat.
 echo.
 exit /b 0

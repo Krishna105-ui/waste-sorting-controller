@@ -45,6 +45,8 @@ __pycache__/
 Thumbs.db
 # detections cached by the stage qc (rebuilt automatically, about 2 MB)
 models/qc/detections_*.npz
+# the dashboard's case bank: 194 test crops of the dataset (7 MB; train.bat explain rebuilds it, the zip carries it)
+models/explain/*.npz
 
 # The GUI's build output (gui.bat rebuilds it) and the copied program (it goes into the submission zip).
 gui/src-tauri/target/
