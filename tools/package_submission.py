@@ -14,7 +14,8 @@ Contents, all under one top folder WasteSortingController/:
     MANIFEST.txt: what is inside, what was left out and why
 Left out: the raw and prepared datasets (licences; train.bat prepare rebuilds the prepared data from the
 raw datasets), application outputs, smoke-run copies, detection caches, the ImageNet starting weights
-(third-party; tools/download_weights.py fetches them) and the Rust build folder.
+(models/pretrained/*.pth: third-party; tools/download_weights.py fetches them) and the Rust build folder.
+Every file Git tracks goes in, so an unpacked copy shows a clean `git status` (apart from MANIFEST.txt).
 
 Refuses to run with uncommitted changes, so the zip is exactly a commit plus its weights.
 """
@@ -38,7 +39,9 @@ REQUIRED = ["models/detect/selected.json", "models/qc/selected.json", "models/ls
             "models/explain/selected.json", "models/explain/case_bank.npz"]
 # never packed, even if Git tracks a match (it does not today)
 EXCLUDE = ["data/processed/*", "data/processed_smoke/*", "outputs/*", "dist/*", "models/*_smoke/*",
-           "models/qc/detections_*.npz", "models/pretrained/*", "gui/src-tauri/target/*", "gui/src-tauri/gen/*",
+           # the ImageNet starting weights only: the tracked class list next to them goes in, or an unpacked copy
+           # would show it as deleted in git status
+           "models/qc/detections_*.npz", "models/pretrained/*.pth", "gui/src-tauri/target/*", "gui/src-tauri/gen/*",
            "reports/*_smoke/*", "experiments/*_smoke/*", "*/__pycache__/*", "*.pyc"]
 STORED = {".mp4", ".png", ".jpg", ".jpeg", ".npz", ".exe", ".zip"}      # already compressed
 
@@ -111,12 +114,12 @@ def main():
                 f"Trained weights: {len(weights)} files under models/ (the selected models and every compared run).",
                 "Start with README.md; the report is docs/REPORT.md, the dashboard reports/dashboard.html.",
                 "Run the application: run.bat (command prompt) or gui.bat (window); the user guide is docs/USER_GUIDE.md.",
-                "test.bat runs all tests here too; the ones that need the prepared data skip (21 when this archive was made).",
+                "test.bat runs all tests here too; the ones that need the prepared data skip, each with a message.",
                 "",
                 "Not included, and why:",
                 "  raw datasets (ZeroWaste-f, SortWaste) and the prepared data: their licences (docs/DATASET_CARD.md section 2);",
                 "    with the raw datasets next to this folder, 'train.bat prepare' rebuilds the prepared data",
-                "  ImageNet starting weights (models/pretrained): third-party; tools/download_weights.py fetches them",
+                "  ImageNet starting weights (models/pretrained/*.pth): third-party; tools/download_weights.py fetches them",
                 "  application outputs, smoke-run copies, detection caches, the Rust build folder: generated",
                 ""] + [f"  note: {n}" for n in notes] + ["", "Contents:"] + [f"  {sizes[f]:>12,d}  {f}" for f in files]
     t0 = time.time()

@@ -219,7 +219,7 @@ train.bat help         :: every stage with its run time and outputs
 train.bat detect       :: one stage
 train.bat qc --force   :: run a finished stage again
 train.bat smoke        :: every stage on a small subset, to check the installation (about 15 minutes)
-test.bat               :: all 324 tests (about a minute and a half)
+test.bat               :: all 325 tests (about a minute and a half)
 ```
 
 | Stage | Makes | Time on the development laptop |

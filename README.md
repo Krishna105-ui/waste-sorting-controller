@@ -55,7 +55,7 @@ train.bat smoke         :: optional: every stage on a small subset     -> *_smok
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
 package.bat             :: the submission zip -> dist\ (repository, history, all trained weights, demo video, GUI)
-test.bat                :: all unit tests (324; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (325; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished

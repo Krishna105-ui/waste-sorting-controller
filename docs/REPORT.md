@@ -52,7 +52,7 @@ operator when to take a manual sample, after retraining on that plant's own foot
 checked against human-labelled contamination events.
 
 **How the evidence was produced.** Every model and setting was chosen on validation data, under a
-decision rule written down before its run; the test split was scored once, afterwards. 324 tests,
+decision rule written down before its run; the test split was scored once, afterwards. 325 tests,
 run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
 the stored numbers. Results that did not hold, and first claims that had to be corrected, are
 reported with the rest.
@@ -143,7 +143,7 @@ Chapter 11 weighs these numbers into a recommendation.
 
 **How the acceptance tests are run.** Each target is a test in code: the stage that produces the
 number writes it to `reports/<stage>/results.json`, and an artifact test in `tests/` re-derives every
-choice and every "met / not met" statement from the stored numbers (`test.bat`, 324 tests). A caveat
+choice and every "met / not met" statement from the stored numbers (`test.bat`, 325 tests). A caveat
 on independence: 13 of the 839 SortWaste test objects also appear in the validation split, because
 the published validation and test splits are kept as they are (section 2.3).
 
@@ -1361,7 +1361,7 @@ is still the project's own code, trained and evaluated here.
 | `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app`, `explain` (PyTorch); `dashboard` (the live dashboard: server, statistics, PDF report, and its page) | 60 modules, 7,332 lines of Python; the dashboard's page 1,691 lines of HTML, CSS and JavaScript |
 | `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe, the metric dashboard and the submission zip | 31 scripts, 11,729 lines |
 | `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 14 files |
-| `tests/` | `unittest` modules, run by `test.bat` | 35 files, 324 tests |
+| `tests/` | `unittest` modules, run by `test.bat` | 35 files, 325 tests |
 | `gui/` | the graphical front end: a Tauri app (`src-tauri/`, Rust) and its page (`ui/`), started by `gui.bat` | 465 lines of Rust with 4 unit tests, 391 lines of HTML, CSS and JavaScript |
 | `docs/` | design, dataset card, experiment log, roadmap, this report | |
 | `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
@@ -1399,7 +1399,7 @@ flowchart LR
 |---|---|
 | `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
 | `train.bat` | runs the 14 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
-| `test.bat` | runs the 324 tests (about a minute and a half) |
+| `test.bat` | runs the 325 tests (about a minute and a half) |
 | `run.bat`, `gui.bat` | start the application from the command prompt or in a window (chapter 7) |
 | `dashboard.bat` | starts the live plant dashboard (section 7.3) |
 | `package.bat` | builds the submission zip: the repository with its history, every trained weight file, the demo video and the GUI program |
@@ -1431,7 +1431,7 @@ segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
 
 ### 13.4 Testing
 
-The 324 tests are of two kinds:
+The 325 tests are of two kinds:
 - **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
   optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
   assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against
@@ -1448,7 +1448,7 @@ The 324 tests are of two kinds:
 
 ### 13.5 What went wrong, and what it taught
 
-`PROJECT_PROGRESS.md` lists 29 problems met and how each was handled. The ones with a lesson beyond
+`PROJECT_PROGRESS.md` lists 30 problems met and how each was handled. The ones with a lesson beyond
 this project:
 
 | Problem | Lesson |

@@ -1,7 +1,7 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-17, 20:40. On the student's request of 2026-11-17: a **live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`) with CSV and PDF exports, **Grad-CAM explanations** tested by a deletion test (new stage `explain`, X-01), and a dark professional look; the GUI opens the dashboard in its own window. All seven pages checked in screenshots with a real demo run; 324 tests pass with none skipped. Not yet committed: waiting for the student's go-ahead. No decision is open.
+Last updated: 2026-11-17, 20:40. On the student's request of 2026-11-17: a **live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`) with CSV and PDF exports, **Grad-CAM explanations** tested by a deletion test (new stage `explain`, X-01), and a dark professional look; the GUI opens the dashboard in its own window. All seven pages checked in screenshots with a real demo run; 325 tests pass with none skipped. Not yet committed: waiting for the student's go-ahead. No decision is open.
 
 ## Current phase
 
@@ -95,7 +95,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
 | **Grad-CAM for the crop classifiers, with a deletion test against a random region** (2026-11-17) | `wsc/explain/`, `reports/explain/EXPLAIN_REPORT.md` (3 figures), `models/explain/` (stage choice, case bank of 194 crops), X-01 | `train.bat explain` (9.3 min); `tests/test_gradcam.py`, `tests/test_explain_artifacts.py` pass |
 | **Live plant dashboard** (2026-11-17): overview, live monitor, alerts, analytics with history, explainable AI, reports (PDF, CSV, video), model metrics | `wsc/dashboard/`, `dashboard.bat`, `run.bat dashboard`, the GUI's **Live dashboard** button | `dashboard.bat`; `tests/test_dashboard_session.py`, `test_dashboard_server.py`, `test_dashboard_explain.py` pass; all 7 pages checked in headless-Edge screenshots with a demo run |
-| Unit tests: 324, all passing, none skipped | `tests/` (35 files) | `test.bat` (about 75 s) |
+| Unit tests: 325, all passing, none skipped | `tests/` (35 files) | `test.bat` (about 75 s) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
 | Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02, X-01 | |
 
@@ -222,7 +222,7 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 324 unit tests | all passed (2026-11-17, 20:30), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 325 unit tests | all passed (2026-11-17, 20:30), none skipped: every artifact test checks the stored results of its stage |
 | ... live dashboard and explanations (53 tests, 2026-11-17) | Grad-CAM equals the class activation map on three architectures and adds up to the score minus the bias, a two-map network by hand; the dashboard's alert and forecast events, KPIs, buckets and columns on hand-made tables; a scripted run (no model) measured, saved, read back, exported as CSV and a 3-page PDF, stopped, failing; the server refuses other host names, POSTs from other pages or without JSON, paths outside its folders and run names that are not plain; the crop window equals that of `prepare`, and six stored test crops are cut again from their raw frames pixel for pixel; the case filters; explanations with the trained classifiers; the stored results of the stage `explain` re-derived (differences, stage choice on validation, case bank as a copy of tagged rows and of the prepared crops, numbers in the report); no control character in any text file |
 | Live dashboard, every page (2026-11-17) | a demo run at 4x, then headless-Edge screenshots of the 7 pages: numbers as `run.bat demo`. Found and fixed: "-0" on the lowest axis tick (a negative zero from the tick arithmetic); a stat label and its value split over two lines; alert purities rounded to "65%" right at the 65% alert line (now one decimal); the Explainable AI page's link to a crop cleared its own argument before using it ("i must be a whole number"); class names cut short in the crop captions; the frame tab's "frame 194" counted from 0 while the live page counts from 1 |
 | GUI with the **Live dashboard** button (2026-11-17) | rebuilt, no warnings; 4 Rust tests pass (the new one: the address read from the server's console, refused unless on 127.0.0.1); the server starts with the GUI's exact command line and prints the line the GUI reads. The window itself cannot be seen from the Claude Code session (problem of 2026-11-17 in deliverable 12): **the student's check is pending** |
@@ -352,6 +352,12 @@ prepared SortWaste frames).
     meant (found 2026-11-17 while editing): the documented weight file read
     `wasteyolo_r18` + backspace + `est.pt`, which does not exist. Fixed, and `tests/test_text_files.py`
     now fails on any control character in a text file of the repository.
+30. **The submission zip left out one tracked file** (found 2026-11-17 by unpacking the zip of commit
+    `9437abf`): the packager excluded all of `models/pretrained/` to keep out the third-party ImageNet
+    weights, and with them the tracked class list `imagenet_classes.txt`, so `git status` in the
+    unpacked copy showed it as deleted. Harmless (only a classifier retraining reads it, and it is
+    downloaded again), but the copy was not exactly its commit. The exclusion now names the weight
+    files only (`*.pth`), and `tests/test_package.py` checks that every tracked file goes in.
 
 ## Outstanding issues
 
@@ -382,11 +388,11 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (the last, `explain`, on 2026-11-17); 324 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (the last, `explain`, on 2026-11-17); 325 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (324 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (325 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |

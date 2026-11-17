@@ -39,18 +39,26 @@ class SelectionTest(unittest.TestCase):
         for p in (REPO / "reports" / ".stages").glob("*.done"):
             self.assertIn(p.relative_to(REPO).as_posix(), self.set)
 
+    def test_every_tracked_file_goes_in(self):
+        # found 2026-11-17: an exclusion of all of models/pretrained/ dropped the tracked imagenet_classes.txt,
+        # so an unpacked copy showed it as deleted in git status
+        tracked = {p for p in self.pkg.git("ls-files", "-z").split("\0") if p and (REPO / p).is_file()}
+        self.assertEqual(sorted(tracked - self.set), [])
+
     def test_data_outputs_and_generated_files_never_go_in(self):
         for f in self.files:
-            for bad in ("data/processed/", "outputs/", "dist/", "_smoke/", "models/pretrained/", "src-tauri/target/",
-                        "__pycache__/"):
+            for bad in ("data/processed/", "outputs/", "dist/", "_smoke/", "src-tauri/target/", "__pycache__/"):
                 self.assertNotIn(bad, f)
             self.assertFalse(f.startswith("models/qc/detections_"), f)
+            self.assertFalse(f.startswith("models/pretrained/") and f.endswith(".pth"), f)   # third-party weights
 
     def test_patterns(self):
         self.assertTrue(self.pkg.excluded("data/processed/sortwaste/x.jpg"))
         self.assertTrue(self.pkg.excluded("models/detect_smoke/a/best.pt"))
         self.assertFalse(self.pkg.excluded("models/detect/wasteyolo_r18/best.pt"))
         self.assertFalse(self.pkg.excluded("data/splits/sortwaste_train.txt"))
+        self.assertTrue(self.pkg.excluded("models/pretrained/resnet18-f37072fd.pth"))
+        self.assertFalse(self.pkg.excluded("models/pretrained/imagenet_classes.txt"))
 
 
 if __name__ == "__main__":

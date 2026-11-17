@@ -16,7 +16,7 @@ working in the student's repository on the student's laptop, under the student's
 - **The assistant** wrote the source code (the Python package `wsc/`, the stage scripts in `tools/`,
   the tests in `tests/`, the batch files, the GUI in `gui/` and the live dashboard in `wsc/dashboard/`),
   ran the pipeline stages on the laptop, diagnosed and fixed the problems met (`PROJECT_PROGRESS.md`,
-  problems 1 to 29), and drafted
+  problems 1 to 30), and drafted
   every document: the design, the dataset card, the experiment log, the technical report, the model
   card, the user guide, the dashboard, the presentation content and the demo plan. The reports in
   `reports/` are written by the code from the stored results.
@@ -25,7 +25,7 @@ working in the student's repository on the student's laptop, under the student's
   in their own window, tried the application and reported the defects they found, and asked for the
   graphical interface, the live plant dashboard and the Grad-CAM explanations.
 
-Every number in the documents comes from a file a pipeline stage wrote, and 324 automated tests
+Every number in the documents comes from a file a pipeline stage wrote, and 325 automated tests
 check the code and re-derive every stored choice and result (`test.bat`).
 
 ## 2. Decisions and actions of the student recorded in the project
