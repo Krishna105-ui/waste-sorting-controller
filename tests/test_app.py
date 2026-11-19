@@ -67,6 +67,36 @@ class ApplicationTest(unittest.TestCase):
                 self.assertEqual(pipe.draw(img, r).shape, img.shape)
         self.assertEqual(pipe.frame_index, 3)
 
+    def test_the_review_queue_leaves_the_counted_detections_unchanged(self):
+        # decoding down to the queue's low score must not change one box above the thresholds
+        plain = Pipeline(torch.device("cpu"), DETECT, precision="fp32")
+        queued = Pipeline(torch.device("cpu"), DETECT, precision="fp32", review_low=0.3)
+        # the threshold reported to the user is the counting one, not the queue's lower decoding score
+        self.assertEqual(queued.count_threshold, plain.count_threshold)
+        self.assertLess(queued.detector.score_threshold, queued.count_threshold)
+        for f in self.files:
+            frame = cv2.imread(str(f))
+            a, b = plain.process(frame), queued.process(frame)
+            np.testing.assert_array_equal(a["boxes"], b["boxes"])
+            np.testing.assert_array_equal(a["classes"], b["classes"])
+            np.testing.assert_array_equal(a["track_ids"], b["track_ids"])
+            _boxes, scores, classes = b["uncertain"]
+            self.assertTrue(bool(np.all(scores >= 0.3 - 1e-6)))
+            self.assertTrue(bool(np.all(scores < queued.thresholds[classes.astype(int)])))
+
+    def test_every_box_carries_the_unknown_flag(self):
+        pipe = Pipeline(torch.device("cpu"), DETECT, precision="fp32")
+        for f in self.files[:2]:
+            r = pipe.process(cv2.imread(str(f)))
+            self.assertEqual(len(r["unknown"]), len(r["boxes"]))
+            self.assertIsInstance(r["unknown_flagged"], int)
+            if pipe.unknown is None:
+                self.assertFalse(r["unknown"].any())
+            pipe.draw(cv2.imread(str(f)), r)
+        if pipe.unknown is not None:
+            self.assertIn("unknown, inspect", pipe.status_text(r))
+            self.assertEqual(r["unknown_flagged"], len(pipe.unknown.flagged(pipe.min_hits)))
+
     def test_one_image_reports_the_objects_in_it_not_the_tracker_count(self):
         pipe = Pipeline(torch.device("cpu"), DETECT, precision="fp32", score_threshold=0.0)
         r = pipe.process(cv2.imread(str(self.files[0])))

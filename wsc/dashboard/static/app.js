@@ -10,7 +10,7 @@ const FORECAST = "#199e70";      // the LSTM's forecast
 const NEUTRAL = "#9085e9";
 const TITLES = {
   overview: "Overview", live: "Live monitor", alerts: "Alerts", analytics: "Analytics", xai: "Explainable AI",
-  reports: "Reports", models: "Model metrics",
+  reports: "Reports", models: "Model metrics", review: "Review",
 };
 const CLASS_TEXT = {
   pet: "PET bottles and jars", pead: "HDPE containers (pead)", mixed_plastic_soft: "Soft plastic: bags, wrappers",
@@ -89,7 +89,53 @@ function go(name, args) {
   if (name === "analytics" || name === "reports") loadHistory();
   if (name === "xai") openXai();
   if (name === "models") openModels();
+  if (name === "review") loadReview();
   render();
+}
+
+// ---------- review queue (active learning) ---------- //
+let review = null;
+async function loadReview() {
+  try { review = await api("/api/review"); } catch (e) { banner(String(e.message || e)); return; }
+  renderReview();
+}
+function renderReview() {
+  const grid = $("review-grid");
+  grid.replaceChildren();
+  if (!review) return;
+  const done = Object.values(review.verified).reduce((a, b) => a + b, 0);
+  $("review-sub").textContent = `${review.queued} waiting · ${done} labelled so far. Detections scored below the counting threshold, saved during dashboard runs.`;
+  $("nav-review").hidden = !review.queued;
+  $("nav-review").textContent = String(review.queued);
+  if (!review.items.length) H("div", "empty-box", "Nothing to review. Uncertain detections are queued while a run is on (one frame in five, at most 300 per run).", grid);
+  for (const it of review.items) {
+    const card = H("div", "rv", null, grid);
+    const img = H("img", null, null, card);
+    img.src = `/api/review/crop?id=${encodeURIComponent(it.id)}`;
+    img.alt = `Crop the detector called ${it.detector_class}`;
+    H("div", "rv-guess", `${classText(it.detector_class)} · score ${Number(it.detector_score).toFixed(3)}`, card);
+    H("div", "rv-src", `${it.source} · frame ${it.frame + 1}`, card);
+    if (it.test_scene) H("span", "tag", "test scene: kept out of training", card);
+    const row = H("div", "rv-actions", null, card);
+    const ok = H("button", "btn sm", "Confirm", row);
+    ok.title = `It is ${classText(it.detector_class)}`;
+    ok.addEventListener("click", () => sendLabel(it.id, it.detector_class));
+    const sel = H("select", null, null, row);
+    sel.setAttribute("aria-label", "Correct the class");
+    H("option", null, "Correct to...", sel).value = "";
+    for (const l of review.labels) {
+      if (l === it.detector_class) continue;
+      H("option", null, l === "not_waste" ? "not waste / no object" : l === "unknown" ? "unknown (none of these)" : classText(l), sel).value = l;
+    }
+    sel.addEventListener("change", () => { if (sel.value) sendLabel(it.id, sel.value); });
+    const no = H("button", "btn sm", "Discard", row);
+    no.addEventListener("click", () => sendLabel(it.id, "discard"));
+  }
+  $("review-note").textContent = `Labelled crops go to ${review.verified_folder} with a row in labels.csv. train.bat active fine-tunes the crop classifier with them; crops from a test scene are refused.`;
+}
+async function sendLabel(id, label) {
+  try { await post("/api/review/label", { id, label }); } catch (e) { banner(String(e.message || e)); }
+  loadReview();
 }
 
 // ---------- top bar and side bar ---------- //
@@ -192,7 +238,7 @@ function renderKpis() {
   const gt = state.ground_truth && !active() && hasRun() ? ` · ${state.ground_truth.objects} annotated in this scene` : "";
   kpiTile(box, {
     icon: "i-box", label: "Objects counted", value: hasRun() ? num(k.objects_counted) : "–", definition: d.objects_counted || "",
-    foot: hasRun() ? `${num(k.contaminants_counted)} contaminants${k.throughput_per_minute ? ` · ${num(k.throughput_per_minute)} per minute` : ""}${gt}` : "each object once",
+    foot: hasRun() ? `${num(k.contaminants_counted)} contaminants${k.unknown_flagged ? ` · ${num(k.unknown_flagged)} unknown, inspect` : ""}${k.throughput_per_minute ? ` · ${num(k.throughput_per_minute)} per minute` : ""}${gt}` : "each object once",
     spark: se.counted,
   });
   kpiTile(box, {
@@ -287,6 +333,25 @@ function renderOverview() {
   } else if (state.image) H("span", null, null, foot).append(H("b", null, String(state.image.objects)), " objects in this image");
 
   renderMaterials();
+  renderImpact();
+}
+function renderImpact() {
+  // Ranges only: the estimate rests on assumed masses (configs/impact.yaml), never on a measurement.
+  const box = $("impact");
+  box.replaceChildren();
+  const im = state.impact;
+  const range = (v, d) => `${num(v[0], d)} – ${num(v[1], d)}`;
+  const items = [["Recovered material = avoided disposal", "recovered_kg", "kg", 2], ["CO2e saved", "co2e_kg", "kg CO2e", 2], ["Energy saved", "energy_mj", "MJ", 1]];
+  for (const [label, key, unit, d] of items) {
+    const cell = H("div", "imp", null, box);
+    H("div", "label", label, cell);
+    H("div", "v", im && hasRun() ? range(im[key], d) : "–", cell).appendChild(H("small", null, unit));
+    H("div", "foot", im && im.per_hour ? `${range(im.per_hour[key], 0)} ${unit} per hour of belt at this rate` : "per hour of belt: once a run is on", cell);
+  }
+  $("impact-note").textContent = im ? `${im.objects_recovered} target-stream objects recovered so far. ${im.limits} Source: ${im.source}` : "";
+  tables.impact = { header: ["Class", "Recovered", "Assumed mass per item", "kg CO2e saved per kg", "MJ saved per kg", "Basis"],
+    rows: (im ? im.classes : []).map((c) => [classText(c.class), c.recovered ? "yes" : "no (contaminant)", `${num(1000 * c.mass_kg[0])} – ${num(1000 * c.mass_kg[1])} g`,
+      `${num(c.co2e_per_kg[0], 2)} – ${num(c.co2e_per_kg[1], 2)}`, `${num(c.mj_per_kg[0], 1)} – ${num(c.mj_per_kg[1], 1)}`, c.note]) };
 }
 function renderMaterials() {
   const box = $("materials");
@@ -384,7 +449,7 @@ async function startRun(mode) {
 function renderAlerts() {
   const events = state.events || [];
   const n = (kind) => events.filter((e) => e.kind === kind).length;
-  $("alerts-sub").textContent = hasRun() ? `${n("contamination")} contamination alerts and ${n("forecast")} forecast warnings in this run` : "No run yet.";
+  $("alerts-sub").textContent = hasRun() ? `${n("contamination")} contamination alerts, ${n("forecast")} forecast warnings and ${n("unknown")} unknown objects in this run` : "No run yet.";
   $("alerts-csv").classList.toggle("off", !hasRun());
   const body = $("alerts-table").querySelector("tbody");
   body.replaceChildren();
@@ -399,7 +464,7 @@ function renderAlerts() {
     else if (e.kind === "forecast") what.append("Forecast warning");
     else what.append(e.text);
     H("td", "mono", `${clockT(e.t)}${e.clock ? ` (${e.clock})` : ""}`, tr);
-    H("td", "num", e.kind === "info" ? "" : `${e.frames} frames`, tr);
+    H("td", "num", e.kind === "info" || e.kind === "unknown" ? "" : `${e.frames} frames`, tr);
     H("td", "num", e.kind === "contamination" ? pct(e.purity_start, 1) : e.kind === "forecast" ? pct(e.purity_now, 1) : "", tr);
     H("td", "num", e.kind === "contamination" ? pct(e.purity_worst, 1) : e.kind === "forecast" ? pct(e.forecast_purity, 1) : "", tr);
     const detail = H("td", null, null, tr);
@@ -760,6 +825,7 @@ async function frameLoop() {
 async function start() {
   document.querySelectorAll("#nav .nav-item").forEach((b) => b.addEventListener("click", () => go(b.dataset.page)));
   document.querySelectorAll("[data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
+  $("review-refresh").addEventListener("click", loadReview);
   document.querySelectorAll("[data-table]").forEach((b) => b.addEventListener("click", () => {
     const box = $(`table-${b.dataset.table}`);
     box.hidden = !box.hidden;

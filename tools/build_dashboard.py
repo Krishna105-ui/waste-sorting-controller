@@ -29,7 +29,10 @@ sys.path.insert(0, str(REPO))
 
 from wsc.core import read_json  # noqa: E402
 
-STAGES = ("fundamentals", "classify", "detect", "segment", "lstm", "qc", "vae", "benchmarks", "robustness", "explain")
+STAGES = ("fundamentals", "classify", "detect", "segment", "lstm", "qc", "vae", "benchmarks", "robustness", "explain", "openset",
+          "active")
+SCORE_NAMES = {"msp": "low confidence (max softmax)", "energy": "energy", "mahalanobis": "Mahalanobis distance",
+               "knn": "nearest-neighbour distance"}
 STAGE_WORDS = {"last": "last stage", "previous": "stage before it"}
 CLASSIFY_NAMES = {"googlenet_imagenet": "GoogLeNet, ImageNet, fine-tuned", "resnet18_imagenet": "ResNet-18, ImageNet, fine-tuned",
                   "wastecnn": "WasteCNN, from scratch", "resnet18_scratch": "ResNet-18, from scratch"}
@@ -158,10 +161,25 @@ def collect(smoke=False):
                          "hi": e["deletion"][g][st][split]["delete"]["interval"][j][1]}
                         for g in e["groups"] for st in e["stages"]]}
 
+    o = R["openset"]
+    best = o["selection"]["score"]
+    openset = {"score": best, "threshold": o["full"]["threshold"], "runs": len(o["loco"]),
+               "loco": [{"name": SCORE_NAMES[k], "value": o["selection"]["mean_test_auroc"][k], "val": o["selection"]["mean_val_auroc"][k],
+                         "selected": k == best}
+                        for k in SCORE_NAMES],
+               "taco": {x: o["taco"]["auroc"][best][x]["auroc"] for x in "abc"},
+               "frr_crops": o["full"]["test_false_rejection_crops"], "frr_objects": o["full"]["test_false_rejection_objects"],
+               "taco_flagged": o["taco"]["at_threshold"], "ms": o["speed"]["ms_median"]}
+    a = R["active"]
+    active = {"budget": a["budget"], "before": a["before"]["per_crop"]["macro_f1"], "simulated": a["simulated_operator"],
+              "conditions": [{"name": a["condition_text"][k], "values": [x["per_crop"]["macro_f1"] for x in a["results"][k]]}
+                             for k in a["conditions"]],
+              "paired": {k: [[d_["macro_f1"]["difference"]] + d_["macro_f1"]["ci"] for d_ in v] for k, v in a["paired"].items()}}
+
     return {"smoke": smoke, "sources": {k: R[k].get("generated") for k in STAGES}, "acceptance": acceptance,
             "context": context, "classify": classify, "detect_runs": detect_runs, "detect_classes": detect_cls,
             "segment": segment, "lstm": lstm, "forecast": forecast, "vae": vae, "qc": qc, "speed": speed,
-            "robust": robust, "fundamentals": fundamentals, "explain": explain}
+            "robust": robust, "fundamentals": fundamentals, "explain": explain, "openset": openset, "active": active}
 
 
 # --------------------------------------------------------------------------- #
@@ -410,6 +428,35 @@ def render(D, out_path, commit):
     add(f'<p class="note">The heatmaps explain the two fine-tuned crop classifiers, not the detector. The dashboard\'s case bank '
         f'holds {ex["case_bank"]} test crops (models/explain/case_bank.npz).</p></div>')
 
+    os_ = D["openset"]
+    add("<h2>Unknown objects: can the check tell a new object from a known one?</h2>")
+    add(f'<p>{os_["runs"]} GoogLeNet runs, each trained without one SortWaste class: how well each score separates the left-out '
+        'class (unknown) from the other seven, on the test crops (mean AUROC; 0.5 is chance). The application uses the score '
+        f'with the best validation AUROC: <b>{E(SCORE_NAMES[os_["score"]])}</b>, with the threshold that rejects 5% of the known '
+        'validation crops. Flag only: purity and alerts do not change.</p><div class="card">')
+    add(hbar(os_["loco"], 1.0, 3, label_w=230))
+    add(table_view(["Score", "Mean validation AUROC", "Mean test AUROC"],
+                   [[E(x["name"]), num(x["val"], 3), num(x["value"], 3)] for x in os_["loco"]]))
+    t = os_["taco"]
+    add(table(["TACO (outdoor photos), chosen score", "AUROC"],
+              [["(a) SortWaste test against TACO unknowns", num(t["a"], 3)], ["(b) TACO known classes against TACO unknowns (same background)", num(t["b"], 3)],
+               ["(c) SortWaste test against TACO known classes (background only)", num(t["c"], 3)]]))
+    add(f'<p class="note">Known test objects wrongly flagged: {100 * os_["frr_objects"]:.1f}% of objects ({100 * os_["frr_crops"]:.1f}% of crops). '
+        f'TACO unknowns flagged {100 * os_["taco_flagged"]["unknown"]:.1f}%, TACO known classes {100 * os_["taco_flagged"]["known"]:.1f}%. '
+        f'The check adds {os_["ms"]:.1f} ms per frame.</p></div>')
+
+    ac = D["active"]
+    add("<h2>Active learning: what are corrected uncertain crops worth?</h2>")
+    add(f'<p>Detections the detector scores below its counting threshold are queued for an operator. Here the operator is '
+        f'<b>simulated by the annotations</b> on the validation scenes: {ac["budget"]} uncertain objects, one crop each, against '
+        'as many objects drawn at random. Each condition fine-tunes the selected GoogLeNet for the same epochs; test macro-F1 '
+        f'(the selected model before: {num(ac["before"], 3)}).</p><div class="card">')
+    add(table(["Condition", "Test macro-F1 per seed"], [[E(x["name"]), ", ".join(num(v, 3) for v in x["values"])] for x in ac["conditions"]]))
+    add(table(["Paired difference", "Per seed (95% interval)"],
+              [[E(k.replace("_minus_", " - ")), "; ".join(f"{v[0]:+.3f} ({v[1]:+.3f} to {v[2]:+.3f})" for v in vals)]
+               for k, vals in ac["paired"].items()]))
+    add("</div>")
+
     fd = D["fundamentals"]
     add("<h2>Fundamentals (NumPy only)</h2><div class=\"card\">")
     add(f'<p>Backpropagation against finite differences: largest relative error {fd["gradcheck_max"]:.1e} over '
@@ -421,7 +468,8 @@ def render(D, out_path, commit):
                                  ("Segmentation", "segment", "SEGMENT_REPORT.md"), ("Stream monitor", "lstm", "LSTM_REPORT.md"),
                                  ("Quality control", "qc", "QC_REPORT.md"), ("VAE", "vae", "VAE_REPORT.md"),
                                  ("Whole chain", "benchmarks", "BENCHMARK_REPORT.md"), ("Robustness", "robustness", "ROBUSTNESS_REPORT.md"),
-                                 ("Explainable AI", "explain", "EXPLAIN_REPORT.md")):
+                                 ("Explainable AI", "explain", "EXPLAIN_REPORT.md"), ("Unknown objects", "openset", "OPENSET_REPORT.md"),
+                                 ("Active learning", "active", "ACTIVE_REPORT.md")):
         d = REPO / "reports" / f"{folder}{sfx}"
         figs = sorted(p.name for p in d.glob("*.png")) if d.exists() else []
         links = ", ".join(f'<a href="{rel(f"reports/{folder}{sfx}/{fn}")}">{E(fn[:-4])}</a>' for fn in figs)

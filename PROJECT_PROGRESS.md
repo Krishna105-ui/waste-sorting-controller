@@ -1,11 +1,26 @@
 # Project Progress
 
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
-Last updated: 2026-11-17, 21:15. On the student's request of 2026-11-17: a **live plant dashboard** (`dashboard.bat`, `wsc/dashboard/`) with CSV and PDF exports, **Grad-CAM explanations** tested by a deletion test (new stage `explain`, X-01), and a dark professional look; the GUI opens the dashboard in its own window. All seven pages checked in screenshots with a real demo run. Committed (`9437abf`, the packager fix `5d190b2`); the final checks planned for 20 Nov were run on the 17th at the student's request: `train.bat smoke` passed and 325 tests pass with none skipped; the submission zip is rebuilt from the commit that records this. No decision is open.
+Last updated: 2026-11-19. On the student's request of 2026-11-18 (started on CONTINUE, plan approved the same day): a **sustainability impact estimate** on the live dashboard (REPORT 7.4), an **unknown-object check** with TACO as held-out categories (new stage `openset`, O-01, REPORT 9.6) and **active learning** with a review queue and a before/after experiment (new stage `active`, A-01, REPORT 7.5). Both stages ran in full; the dashboard was checked in screenshots with a demo run (three defects found and fixed, see Tests run); 366 tests pass with none skipped. **Committed** on the student's go-ahead of 2026-11-19 (the commit after `8341e24`); `package.bat` rebuilt the submission zip from it, and the older `8341e24` zip was deleted on the student's request. No decision is open.
 
 ## Current phase
 
-**All fourteen pipeline stages have run in full** (the last added, `explain`, through `train.bat` on 2026-11-17 at 20:15; `dashboard` rerun at 20:15).
+**All sixteen pipeline stages have run in full** (the last added, `openset` and `active`, through `train.bat` on 2026-11-19; `dashboard` rerun at 02:08).
+
+- **Added on the student's request of 2026-11-18 (all three approved with their GPU runs):**
+  - *Impact estimate*: recovered material (= avoided disposal), CO2e and energy saved, as low-high ranges
+    from assumed item masses x the EPA WARM v15 factors as printed (`configs/impact.yaml`); never a measured
+    mass. Demo scene: 1.2 to 6.5 kg recovered, 1.2 to 6.4 kg CO2e saved. On the Overview, in the PDF and
+    in the class CSV.
+  - *Unknown objects* (O-01): GoogLeNet trained 8 times, each without one class; four scores compared,
+    kNN feature distance chosen on validation (mean test AUROC 0.679, low confidence 0.641); in the
+    application a track is flagged `UNKNOWN - inspect` by its mean score (flag only, the student's
+    decision): 3.2% of known test objects flagged. TACO: (a) 0.809, but (c) background only 0.765, (b)
+    object only 0.608; the detector boxes almost no TACO object. Adds 26.4 ms per frame.
+  - *Active learning* (A-01): uncertain detections (score 0.3 to 0.7) queued on a **Review** page,
+    labels to `data/verified/`. With the annotations as a simulated operator, 704 corrected uncertain
+    crops of the validation scenes: test macro-F1 change -0.002 / +0.003 (intervals include zero); half
+    of the uncertain detections were misclassified.
 
 - **Live plant dashboard and explanations (2026-11-17, the student's request):** a local page that runs
   the application chain on the demo scene, a video, a folder of frames, the webcam or one image, and
@@ -79,7 +94,7 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Hardware and software inspection | `docs/DESIGN.md` section 1 | `setup.bat` |
 | Dataset audit, dataset card | `reports/dataset_audit/`, `docs/DATASET_CARD.md` | `train.bat audit` (17 s from cache) |
 | GPU feasibility probe | `reports/hardware/` | `train.bat probe` (about 25 min) |
-| Batch stage runner, environment check | `train.bat` (14 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
+| Batch stage runner, environment check | `train.bat` (16 pipeline stages), `setup.bat` | `train.bat status`, `setup.bat` |
 | Data preparation (week 1) | `tools/prepare_data.py`, `reports/prepare/PREPARE_REPORT.md` | `train.bat prepare` (100 s) |
 | Neurons, MLP with hand-written backpropagation, gradient checks, tensor sandbox, SVD, baseline classifiers (week 2) | `wsc/fundamentals/`, `wsc/tensor_math/`, `reports/fundamentals/` | `train.bat fundamentals` (about 7 min) |
 | Optimizer, activation and initialization studies; Hebb, Oja, competitive learning, delta rule, RBM, Hopfield (week 3) | `wsc/learning_rules/`, `reports/learning/` | `train.bat learning` (about 1 min) |
@@ -95,9 +110,12 @@ deviation from the compendium's "C, C++ or Java" (`REQUIREMENTS_TRACEABILITY.md`
 | Quality control and application chain: written, unit-tested, run end to end with the trained detector | `wsc/quality_control/`, `wsc/app/`, `run.bat`, E-01 | `test.bat`; `run.bat` |
 | **Grad-CAM for the crop classifiers, with a deletion test against a random region** (2026-11-17) | `wsc/explain/`, `reports/explain/EXPLAIN_REPORT.md` (3 figures), `models/explain/` (stage choice, case bank of 194 crops), X-01 | `train.bat explain` (9.3 min); `tests/test_gradcam.py`, `tests/test_explain_artifacts.py` pass |
 | **Live plant dashboard** (2026-11-17): overview, live monitor, alerts, analytics with history, explainable AI, reports (PDF, CSV, video), model metrics | `wsc/dashboard/`, `dashboard.bat`, `run.bat dashboard`, the GUI's **Live dashboard** button | `dashboard.bat`; `tests/test_dashboard_session.py`, `test_dashboard_server.py`, `test_dashboard_explain.py` pass; all 7 pages checked in headless-Edge screenshots with a demo run |
-| Unit tests: 325, all passing, none skipped | `tests/` (35 files) | `test.bat` (about 75 s) |
+| **Sustainability impact estimate** (2026-11-18) | `configs/impact.yaml`, `wsc/quality_control/impact.py`, the dashboard's Overview card, PDF and class CSV; REPORT 7.4 | `tests/test_impact.py` |
+| **Unknown-object check** (2026-11-18 to 19): 8 leave-one-class-out GoogLeNet runs, TACO evaluation, the check in the application chain | `wsc/quality_control/openset.py`, `reports/openset/OPENSET_REPORT.md`, `models/openset/`, O-01 | `train.bat openset` (90 min; a rerun skips the trainings: 12 min); `tests/test_openset.py`, `tests/test_openset_artifacts.py` |
+| **Active learning** (2026-11-18 to 19): review queue, Review page, the before/after experiment | `wsc/quality_control/review.py`, `reports/active/ACTIVE_REPORT.md`, `models/active/`, A-01 | `train.bat active` (15 min); `tests/test_review.py`, `tests/test_active_stage.py`, `tests/test_openset_artifacts.py` |
+| Unit tests: 366, all passing, none skipped | `tests/` (40 files) | `test.bat` (about 85 s) |
 | Local Git repository, first commit `282f6c3` (582 files, 21.7 MB; no datasets, weights or outputs) | `.git/`, `.gitignore` | `git log` |
-| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02, X-01 | |
+| Experiment log | `docs/EXPERIMENT_LOG.md`: F-01 to F-03, L-01 to L-10, T-01, C-01 to C-04, D-00 to D-02, S-00, S-01, V-01, V-02, E-01, R-01, Q-01, Q-02, X-01, O-01, A-01 | |
 
 ## Measurements made so far
 
@@ -222,7 +240,10 @@ segmentation 2,776 MiB peak in its full run (S-00, S-01).
 
 | Test | Result |
 |---|---|
-| `test.bat`: 325 unit tests | all passed (2026-11-17, 20:30), none skipped: every artifact test checks the stored results of its stage |
+| `test.bat`: 366 unit tests | all passed (2026-11-19, 02:10), none skipped: every artifact test checks the stored results of its stage |
+| ... the three features of 2026-11-18 (41 tests) | the WARM factors pinned as printed and the estimate worked by hand; the four unknown scores (Mahalanobis and kNN on hand-made points), AUROC with ties, the threshold, the grouped bootstrap, the feature hook, the track rule; the queue (one frame in five, the cap), labelling, refused labels and ids, the refusal of test-scene crops; conditions B and C chosen by their rule; the review queue leaves the counted boxes unchanged on real frames; O-01 and A-01 re-derived from their saved scores |
+| `train.bat smoke` with the stages `openset` and `active` (2026-11-19, 02:21 to 02:38, own window, `logs/smoke_20261119.log`) | passed: every stage on its subset, `openset` 3.2 min, `active` 2.8 min; then `test.bat`: 366 tests, OK, none skipped |
+| Live dashboard with the three features (2026-11-19, 02:13 and 02:17) | a demo run at 4x, headless-Edge screenshots of Overview, Alerts and Review: same counts as before the features (160 objects, 51 contaminants, 2 alerts), 8 tracks flagged unknown, 194 crops queued, all marked as from a test scene; the label endpoint refuses a wrong label, a path in the id and another page's origin. Found and fixed: the side panel showed the threshold 0.3 (the queue's decoding score) instead of the counting threshold 0.7, also in the run summary and PDF (`Pipeline.count_threshold`, tested); a track whose mean score crossed the threshold twice was logged twice (now once per track); scores just under 0.7 read "0.70" on the Review page (now three decimals), and the correction menu was squeezed to two letters (own row). Chain at 4x: 61 ms per frame (29 ms before: the check, the lower decoding and the queue's writes) |
 | ... live dashboard and explanations (53 tests, 2026-11-17) | Grad-CAM equals the class activation map on three architectures and adds up to the score minus the bias, a two-map network by hand; the dashboard's alert and forecast events, KPIs, buckets and columns on hand-made tables; a scripted run (no model) measured, saved, read back, exported as CSV and a 3-page PDF, stopped, failing; the server refuses other host names, POSTs from other pages or without JSON, paths outside its folders and run names that are not plain; the crop window equals that of `prepare`, and six stored test crops are cut again from their raw frames pixel for pixel; the case filters; explanations with the trained classifiers; the stored results of the stage `explain` re-derived (differences, stage choice on validation, case bank as a copy of tagged rows and of the prepared crops, numbers in the report); no control character in any text file |
 | Live dashboard, every page (2026-11-17) | a demo run at 4x, then headless-Edge screenshots of the 7 pages: numbers as `run.bat demo`. Found and fixed: "-0" on the lowest axis tick (a negative zero from the tick arithmetic); a stat label and its value split over two lines; alert purities rounded to "65%" right at the 65% alert line (now one decimal); the Explainable AI page's link to a crop cleared its own argument before using it ("i must be a whole number"); class names cut short in the crop captions; the frame tab's "frame 194" counted from 0 while the live page counts from 1 |
 | GUI with the **Live dashboard** button (2026-11-17) | rebuilt, no warnings; 4 Rust tests pass (the new one: the address read from the server's console, refused unless on 127.0.0.1); the server starts with the GUI's exact command line and prints the line the GUI reads. The window itself cannot be seen from the Claude Code session (problem of 2026-11-17 in deliverable 12): **the student's check is pending** |
@@ -359,6 +380,25 @@ prepared SortWaste frames).
     unpacked copy showed it as deleted. Harmless (only a classifier retraining reads it, and it is
     downloaded again), but the copy was not exactly its commit. The exclusion now names the weight
     files only (`*.pth`), and `tests/test_package.py` checks that every tracked file goes in.
+31. **The first version of the stage `openset` would have held every TACO photo in memory** (found by
+    reading the code before its full run, 2026-11-18): the detector's coverage was computed after all
+    crops were cut, from a dictionary of the decoded photos, about 24 MB each, some 17 GB for the 715
+    photos on a 16 GB laptop. The smoke run (60 photos) had not shown it. The detector now runs on each
+    photo while it is open, and only the crops are kept. Lesson, as in problem 18: a smoke run checks
+    that code runs, not its memory at full scale.
+32. **The test suite, started while `train.bat openset` trained in its own window, left 0.6 GB of RAM
+    free** (2026-11-19, 00:21): the training process held 2.8 GB and the tests memory-map the prepared
+    crops. The tests were stopped to protect the run (Claude Code also ends its own background jobs
+    under memory pressure, problem 19) and run again after the GPU stages. Rule since then: no test
+    suite during a long run.
+33. **The first full run of `train.bat openset` failed in its last step** (2026-11-19, 01:35, after 90
+    minutes): `AttributeError: 'UnknownCheck' object has no attribute 'flagged'`. Python loads a module
+    once, when it is first imported. The stage had loaded `wsc/quality_control/openset.py` at its start
+    (00:05), before `UnknownCheck.flagged` was added while it trained, and loaded `wsc/app/pipeline.py`,
+    which calls it, only in its last step: an old module met a new one. The 8 trainings were complete
+    and are skipped on a rerun, which recomputes the scores, TACO and the timing (about 15 minutes) with
+    the same code throughout. Lesson, as problem 4 for `train.bat`: no file of `wsc/` or `tools/` is
+    edited while a stage runs.
 
 ## Outstanding issues
 
@@ -389,30 +429,30 @@ submitted on 2026-11-21 (the student, 2026-11-16); the dates in `docs/ROADMAP.md
 
 | # | Deliverable | State |
 |---|---|---|
-| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (the last, `explain`, on 2026-11-17); 325 tests pass |
+| 1 | Working source code (Python instead of C++, see L1) | **completed and tested**: every pipeline stage has run in full (the last, `openset` and `active`, on 2026-11-19); 366 tests pass |
 | 2 | Build files | **completed and tested** in the Python form: `requirements.txt`, `setup.bat` |
 | 3 | Neural-network fundamentals module | **completed and tested** (`wsc/fundamentals/`, `wsc/learning_rules/`) |
 | 4 | Tensor mathematics demonstrations | **completed and tested** (`wsc/tensor_math/`, `reports/fundamentals/tensor_sandbox.md`) |
-| 5 | Gradient and unit tests | **completed and tested** (325 tests, none skipped) |
+| 5 | Gradient and unit tests | **completed and tested** (366 tests, none skipped) |
 | 6 | Trained classification model | **completed and tested**: GoogLeNet, test macro-F1 0.655; three more architectures and 11 ablations (`models/classify/`) |
 | 7 | Trained detection model | **completed and tested**: WasteYOLO-R18, test mAP@0.5 0.455 (target 0.45); RetinaNet-R18 0.438 and the D-02 rerun 0.452 for comparison (`models/detect/`) |
 | 8 | Segmentation implementation | **completed and tested**: S-01, test mask mAP@0.5 0.418, mIoU 0.367 |
 | 9 | LSTM temporal monitoring module | **completed and tested**: on annotation features (T-01) and retrained on detector features (Q-02: 7.12 points against 8.27 for persistence; Q-01 had tied) |
 | 10 | VAE/GAN module | **completed and tested** (V-01, V-02); the samples are not recognisable as their class and do not help the classifier, which the report states |
 | 11 | Purity and contamination controller | **completed and tested**, settings chosen on validation (Q-01, Q-02) and the student's threshold decision: all 4 due test alerts raised (6 false); belt-motion tracker, 713 of 839 objects counted. Measured weaknesses: objects the detector misses at 0.7 (metal 1 of 16, pead 146 of 217), false alerts |
-| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32. A graphical front end (`gui.bat`, Tauri: Rust and a web view) added on the student's request on 2026-11-17: built, started, 4 Rust unit tests pass; the student's check of the window is pending. The **live plant dashboard** (`dashboard.bat`, `run.bat dashboard`, the GUI's **Live dashboard** button; the student's request of 2026-11-17): **completed and tested** in the browser (every page with a demo run; 53 tests); in the GUI's window the student's check is pending |
+| 12 | Command-line or desktop application | **completed and tested** (except the camera mode): `run.bat` demo, demo with window, video and image modes run with the trained models (2026-11-16); demo scene 160 of 174 objects counted at 28.8 frames/s; labels on filled boxes since 2026-11-16 21:32. A graphical front end (`gui.bat`, Tauri: Rust and a web view) added on the student's request on 2026-11-17: built, started, 4 Rust unit tests pass; the student's check of the window is pending. The **live plant dashboard** (`dashboard.bat`, `run.bat dashboard`, the GUI's **Live dashboard** button; the student's request of 2026-11-17): **completed and tested** in the browser (every page with a demo run; 53 tests); in the GUI's window the student's check is pending Since 2026-11-19 the chain flags unknown objects (flag only) and the dashboard has a Review page for uncertain detections and an impact card; checked with a demo run in screenshots |
 | 13 | Saved model weights | **completed**: baselines, 21 classifier runs, LSTM, three detector runs, segmentation, VAE and rare-study classifiers (`models/`) |
 | 14 | Training and evaluation logs | **completed**: one folder per run with metrics per epoch (`experiments/`), the experiment log |
-| 15 | Confusion matrices and metric visualizations | **completed**: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); the metric dashboard (2026-11-16): `reports/dashboard.html`, built by the stage `dashboard` from the stored results of every stage (`tools/build_dashboard.py`, `tests/test_dashboard.py`; with the Grad-CAM test since 2026-11-17); Grad-CAM figures (`reports/explain/`, 3); the live dashboard's charts of each run and of every saved run, and its PDF report per run |
+| 15 | Confusion matrices and metric visualizations | **completed**: figures for every stage (classification 10, detection 4, segmentation 4, VAE 5, benchmarks 2, robustness 1 plus failure frames); the metric dashboard (2026-11-16): `reports/dashboard.html`, built by the stage `dashboard` from the stored results of every stage (`tools/build_dashboard.py`, `tests/test_dashboard.py`; with the Grad-CAM test since 2026-11-17); Grad-CAM figures (`reports/explain/`, 3); the live dashboard's charts of each run and of every saved run, and its PDF report per run; the metric dashboard's sections for the unknown-object check and active learning (2026-11-19) |
 | 16 | Dataset documentation | **completed and tested** |
 | 17 | Model documentation | **completed** (2026-11-16): `docs/MODEL_CARD.md` (the deployed detector and forecaster with their settings; the other trained models in its section 10); designs in `docs/DESIGN.md` section 3; each model in its report and in `docs/REPORT.md` |
 | 18 | Technical report | **completed** as a complete draft (2026-11-16), awaiting the student's review: `docs/REPORT.md`, a summary and 13 chapters mapped to the compendium's rubric, every number traced to a stage report or experiment-log entry |
 | 19 | Architecture diagram | **completed** (2026-11-16, updated 2026-11-17 with the stage `explain` and the live dashboard): `docs/DESIGN.md` section 4, as built: the stage pipeline, the application chain, the live dashboard and the package imports (Mermaid; render on GitHub or in a Markdown viewer with Mermaid) |
-| 20 | Experiment log | **completed** (`docs/EXPERIMENT_LOG.md`: 30 entries, the last X-01 of 2026-11-17) |
+| 20 | Experiment log | **completed** (`docs/EXPERIMENT_LOG.md`: 32 entries, the last O-01 and A-01 of 2026-11-19) |
 | 21 | Demonstration instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` (every mode, the window, the outputs) and `demo/DEMO_PLAN.md` (preparation, a 13-shot list of about 7 minutes with what to say, what not to do); the video itself is recorded by the student |
 | 22 | Individual contribution record | partially implemented: `docs/CONTRIBUTION.md` drafted 2026-11-17 (how the work was done, with the AI assistant's role stated plainly; the student's recorded decisions with sources); sections 3 (the student's own account) and 4 (the declaration of AI assistance) await the student |
 | 23 | Reproducibility instructions | **completed** (2026-11-16): `docs/USER_GUIDE.md` sections 2, 3 and 6, `docs/REPORT.md` 13.3; seeds, pinned `requirements.txt`, `setup.bat`, `train.bat`, `test.bat` |
-| 24 | Final presentation content | **completed** as content (2026-11-16): `docs/PRESENTATION.md`, 16 slides with on-slide text, the figure for each from the repository, and speaker notes |
+| 24 | Final presentation content | **completed** as content (2026-11-16): `docs/PRESENTATION.md`, 17 slides with on-slide text, the figure for each from the repository, and speaker notes |
 
 ## Next steps
 
@@ -422,6 +462,7 @@ Plan to the submission on 2026-11-21 (agreed with the student on 2026-11-16):
 |---|---|
 | 16-17 Nov | report chapters 5 to 8 (done on the 16th) |
 | 18 Nov | chapters 9 to 13 and the summary; model card; user guide (all done on the 16th) |
+| 18-19 Nov (added) | the student's request of the 18th: impact estimate, unknown-object check with TACO, active learning (done; stages `openset` and `active` run; documents updated; committed on the 19th). `train.bat smoke` passed with the two new stages (02:21 to 02:38 on the 19th) and 366 tests after it; zip rebuilt with `package.bat`. Left: the student's review of REPORT 7.4, 7.5, 9.6 and the summary (the zip grew by about 350 MB: `models/openset` 224 MB, `models/active` 130 MB; `models/openset/stats.npz` is git-ignored and required by the packager) |
 | 19 Nov | metric dashboard (a `train.bat` stage), as-built architecture diagram, demo plan, presentation content (all done on the 16th) |
 | 17 Nov (added) | the student's request: live plant dashboard, Grad-CAM, the dark look (done, committed `9437abf`); packager fix (`5d190b2`); `train.bat smoke` and `test.bat` brought forward and passed; zip rebuilt. Left for the student: check **Live dashboard** in the GUI |
 | 20 Nov | contribution record (drafted on the 17th; needs the student's own account), the student's name and roll number, review of every document, the video; after any change: `test.bat`, final commit, `package.bat` (it builds the zip from the last commit) |

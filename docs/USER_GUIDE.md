@@ -122,6 +122,11 @@ above; on a desk most detections will be wrong. The application says so when the
 - **Red banner**: `CONTAMINATION ALERT`, contaminants above 35% of the objects in the last 5 seconds.
   On the test footage every due alert was raised, but more than half of the alerts were false
   (about 2.6 per minute): treat the banner as a prompt to look or sample, not as a verdict.
+- **White box `UNKNOWN - inspect #track (class?)`**: the unknown-object check (stage `openset`) finds the
+  object unlike the training crops: look at it. The class in brackets is the detector's guess. Flag only:
+  the object stays in the counts and the purity, and the top bar adds `unknown, inspect: N`, the tracks
+  flagged so far. How far the check can be trusted, and where it cannot, is in
+  `reports/openset/OPENSET_REPORT.md`: read it before relying on the flag.
 
 ### 4.2 The live plant dashboard
 
@@ -137,19 +142,34 @@ the button at the top right, or choose a source on the **Live monitor** page.
 
 ![The live dashboard's Overview after the demo scene](figures/live_dashboard_overview.jpg)
 
-*Overview after the demo scene, played 4 times faster (2026-11-17): 160 objects counted, purity of
-the last 5 s 69% (mean of the run 70.1%), two contamination alerts (shaded in the purity chart) and
-two forecast warnings.*
+*Overview after the demo scene, played 4 times faster (2026-11-19): 160 objects counted (8 flagged
+unknown, inspect), purity of the last 5 s 69% (mean of the run 70.1%), two contamination alerts (shaded
+in the purity chart) and two forecast warnings; at the bottom the sustainability impact estimate, as
+ranges. The same counts as on 2026-11-17, before the unknown-object check: it changes no count.*
 
 | Page | What it shows |
 |---|---|
-| Overview | four figures (objects counted, purity score, processing speed, sorting efficiency), each with its trend and, where there is one, the change against the previous run of the same target stream; the purity of the last 5 s with the alert line and the LSTM's forecast; the latest alerts; objects counted per 5 s; the live frame; the objects per material |
+| Overview | four figures (objects counted, purity score, processing speed, sorting efficiency), each with its trend and, where there is one, the change against the previous run of the same target stream; the purity of the last 5 s with the alert line and the LSTM's forecast; the latest alerts; objects counted per 5 s; the live frame; the objects per material; the **sustainability impact estimate** (below) |
 | Live monitor | the annotated frame as large as it fits; the run's settings: source (demo scene, video file, folder of frames, webcam, one image), target stream, playback speed, CPU; Start and Stop |
-| Alerts | the alert log: every contamination alert (when, how long, purity at its start and its worst, the main contaminants in the window), every forecast warning (and whether an alert followed within 2 s), the run's own notes; filters; CSV |
+| Alerts | the alert log: every contamination alert (when, how long, purity at its start and its worst, the main contaminants in the window), every forecast warning (and whether an alert followed within 2 s), every object flagged **unknown, inspect**, the run's own notes; filters; CSV |
 | Analytics | the run over time (purity and forecast, objects counted, objects per frame, processing speed) and every saved run for the same target stream: mean purity, sorting efficiency, time in alert, objects counted |
 | Explainable AI | Grad-CAM heatmaps of the two fine-tuned crop classifiers: on any test crop (filters: errors, uncertain, where the classifiers disagree, correct; by true and predicted class) or on the objects of the frame on the belt; the heatmap of the predicted class, of the true class, or of any class clicked; the probabilities of both classifiers |
+| Review | the **review queue** (active learning): detections the detector scored at least 0.3 but below its counting threshold of 0.7, saved while a run is on (one frame in five, at most 300 per run). For each crop: **Confirm** the detector's class, **Correct to...** another class, "not waste / no object" or "unknown", or **Discard**. Labelled crops go to `data\verified\<label>\` with a row in `data\verified\labels.csv`; `train.bat active` fine-tunes the crop classifier with them. Crops from a test scene (the demo video is one) are marked and never trained on |
 | Reports | the exports of this run and of every saved run, also those made by `run.bat`: a PDF report (3 pages), per-frame data, material counts and the alert log as CSV, the annotated video |
 | Model metrics | the metric dashboard of `train.bat dashboard` |
+
+![The Review page with the uncertain detections of the demo scene](figures/live_dashboard_review.jpg)
+
+*The Review page after the demo scene (2026-11-19): 194 crops queued, each with the detector's class
+and score; all are from a test scene, so they are marked and never trained on.*
+
+**Sustainability impact (estimate).** The Overview's last card, the PDF report's first page and the
+material-counts CSV estimate the recovered material (the same as the disposal avoided), the CO2e saved
+and the energy saved, for the run and per hour of belt at the run's rate. Every figure is a **range**:
+objects counted x an assumed mass per item x the EPA WARM v15 saving of recycling over landfill. The
+camera weighs nothing: the masses are assumptions, listed per class with the factors behind the table
+button and in `configs\impact.yaml` (sources and limits there and in REPORT 7.4). Use the figures as
+an order of magnitude, never as a weight.
 
 The numbers are defined on the page (the `i` button of each figure) and in the CSV files:
 
@@ -219,7 +239,7 @@ train.bat help         :: every stage with its run time and outputs
 train.bat detect       :: one stage
 train.bat qc --force   :: run a finished stage again
 train.bat smoke        :: every stage on a small subset, to check the installation (about 15 minutes)
-test.bat               :: all 325 tests (about a minute and a half)
+test.bat               :: all 366 tests (about a minute and a half)
 ```
 
 | Stage | Makes | Time on the development laptop |
@@ -234,6 +254,8 @@ test.bat               :: all 325 tests (about a minute and a half)
 | `vae` | the conditional VAE and its study | about 30 minutes |
 | `evaluate`, `robustness` | speed, counting, robustness | minutes |
 | `explain` | Grad-CAM for the crop classifiers, the test of how far it can be trusted, and the crops the live dashboard's "Explainable AI" page offers where the prepared data are absent | about 9 minutes |
+| `openset` | the unknown-object check: 8 classifiers each trained without one class, the choice of the score on validation, the TACO evaluation (needs `..\TACO\TACO\data`) | about 100 minutes |
+| `active` | active learning: the review queue simulated on the validation scenes, fine-tuning with and without the corrected crops; with enough crops labelled on the Review page, also with those | about 20 minutes |
 | `dashboard` | `reports\dashboard.html`: every headline number in one page | seconds |
 
 **Long runs:** start `train.bat` in its own Command Prompt window, close the browser and other large
@@ -260,6 +282,8 @@ data, not typed in by hand. Each stage writes its report to `reports/<stage>/`.
 | the demo is slow | without `--show` it runs at about 29 frames per second on the GPU; drawing the window slows it to about 13 |
 | the dashboard page says "The dashboard has stopped" | its server was ended (Quit, Ctrl+C, the console closed): start `dashboard.bat` again |
 | "Explanations are not available" on the Explainable AI page | the stage `explain` has not run, or the classifiers' weights are missing: run `train.bat explain` |
+| no `UNKNOWN - inspect` boxes ever, and no `unknown, inspect` in the top bar | the unknown-object check is off because `models\openset\selected.json` is missing: run `train.bat openset` |
+| the Review page stays empty | crops are queued only during dashboard runs, and only detections scored 0.3 to 0.7; a run with no such detection queues nothing |
 ## 8. Limits to keep in mind
 
 - It was trained on one plant's belt. On another belt, camera or lighting it must be retrained on

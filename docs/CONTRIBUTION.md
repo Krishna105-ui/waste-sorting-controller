@@ -16,16 +16,17 @@ working in the student's repository on the student's laptop, under the student's
 - **The assistant** wrote the source code (the Python package `wsc/`, the stage scripts in `tools/`,
   the tests in `tests/`, the batch files, the GUI in `gui/` and the live dashboard in `wsc/dashboard/`),
   ran the pipeline stages on the laptop, diagnosed and fixed the problems met (`PROJECT_PROGRESS.md`,
-  problems 1 to 30), and drafted
+  problems 1 to 33), and drafted
   every document: the design, the dataset card, the experiment log, the technical report, the model
   card, the user guide, the dashboard, the presentation content and the demo plan. The reports in
   `reports/` are written by the code from the stored results.
 - **The student** set the project's requirements and working rules, approved every phase, every
   long training run and every commit, made the design decisions of section 2, ran the long trainings
   in their own window, tried the application and reported the defects they found, and asked for the
-  graphical interface, the live plant dashboard and the Grad-CAM explanations.
+  graphical interface, the live plant dashboard, the Grad-CAM explanations, and (2026-11-18) the
+  sustainability impact estimate, the unknown-object check with TACO and active learning.
 
-Every number in the documents comes from a file a pipeline stage wrote, and 325 automated tests
+Every number in the documents comes from a file a pipeline stage wrote, and 366 automated tests
 check the code and re-derive every stored choice and result (`test.bat`).
 
 ## 2. Decisions and actions of the student recorded in the project
@@ -46,6 +47,8 @@ check the code and re-derive every stored choice and result (`test.bat`).
 | 2026-11-16 | Ran the application and found that the menu's image option failed on a pasted path, then that it seemed to do nothing (it saved without showing); both fixed | `PROJECT_PROGRESS.md`, problem 26 |
 | 2026-11-17 | Asked for a graphical interface built with Rust and Tauri | `gui/README.md`; `docs/REPORT.md` 7.3 |
 | 2026-11-17 | Asked for a live plant dashboard with CSV and PDF exports, Grad-CAM explanations, and a professional dark look after a reference image the student supplied | `docs/USER_GUIDE.md` 4.2; `docs/REPORT.md` 5.5 and 7.3; experiment log X-01 |
+| 2026-11-18 | Asked for three features: a sustainability and operational impact estimate with documented assumptions and ranges, open-set (unknown-object) detection evaluated with TACO as held-out categories, and active learning from operator corrections with a before/after retraining experiment; supplied the TACO dataset | `docs/REPORT.md` 7.4, 7.5 and 9.6; experiment log O-01, A-01 |
+| 2026-11-18 | Approved the plan: the order impact, open-set, active learning; about 80 minutes of GPU for 8 classifiers each trained without one class; the active-learning experiment with the annotations standing in for the operator; a flagged unknown object is flag only (purity unchanged) | `PROJECT_PROGRESS.md`; `configs/openset.yaml`, `configs/active.yaml` |
 | 2026-11-15 to 17 | Approved each of the commits in the Git history | `git log` |
 
 ## 3. My own contribution (to be written by the student)

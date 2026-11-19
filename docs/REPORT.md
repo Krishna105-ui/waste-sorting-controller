@@ -46,13 +46,27 @@ contaminant, is counted once in 16: the detector misses it or takes it for a car
 **Robustness.** Blur is the largest risk (mAP 0.455 to 0.179 at sigma 3); on another plant the
 detector does not transfer (coarse mAP 0.323 to 0.057).
 
+**Added on the student's request of 2026-11-18.** (1) A **sustainability impact estimate** on the
+live dashboard: recovered material, CO2e and energy saved, as ranges from assumed item masses and the
+published EPA WARM factors, labelled an estimate because the camera weighs nothing (section 7.4).
+(2) An **unknown-object check** that flags objects unlike the training crops for inspection, flag only
+(section 9.6, O-01). A feature-space distance (kNN) beats low confidence on held-out SortWaste classes
+(mean test AUROC 0.679 against 0.641) and wrongly flags 3.2% of known objects, but it is weak: on TACO
+photos most of its separation is the change of background (0.765 for known objects against 0.809 for
+unknown ones), and the detector boxes almost no litter on the ground. (3) **Active learning**: the
+detector's uncertain detections are queued for an operator on a Review page (section 7.5, A-01). Half
+of them are misclassified, so the queue finds the weak spots, but with the operator simulated by the
+annotations, 704 corrected crops did not measurably improve the crop classifier (-0.002 and +0.003
+macro-F1, intervals include zero); the model that would profit is the detector, which needs corrected
+boxes.
+
 **Recommendation** (chapter 11). **No-go** for autonomous use: grading or pricing bales, stopping a
 line, reporting purity to a buyer. **Go** for a supervised pilot at one plant, as an aid that tells an
 operator when to take a manual sample, after retraining on that plant's own footage and with alerts
 checked against human-labelled contamination events.
 
 **How the evidence was produced.** Every model and setting was chosen on validation data, under a
-decision rule written down before its run; the test split was scored once, afterwards. 325 tests,
+decision rule written down before its run; the test split was scored once, afterwards. 366 tests,
 run by `test.bat`, include artifact tests that re-derive every choice and every stated result from
 the stored numbers. Results that did not hold, and first claims that had to be corrected, are
 reported with the rest.
@@ -143,7 +157,7 @@ Chapter 11 weighs these numbers into a recommendation.
 
 **How the acceptance tests are run.** Each target is a test in code: the stage that produces the
 number writes it to `reports/<stage>/results.json`, and an artifact test in `tests/` re-derives every
-choice and every "met / not met" statement from the stored numbers (`test.bat`, 325 tests). A caveat
+choice and every "met / not met" statement from the stored numbers (`test.bat`, 366 tests). A caveat
 on independence: 13 of the 839 SortWaste test objects also appear in the validation split, because
 the published validation and test splits are kept as they are (section 2.3).
 
@@ -970,6 +984,90 @@ hand-made scenes (one of which showed the per-track IoU tracker linking an objec
 two frames later); `tests/test_qc_artifacts.py` re-derives every choice of the stage `qc` from its
 stored validation numbers.
 
+### 7.4 The sustainability and operational impact estimate (added 2026-11-18)
+
+The live dashboard's overview, its PDF report and its class CSV carry an estimate of what the counted
+objects are worth: recovered material (the same mass as the disposal avoided, as each recovered object is
+assumed to be recycled instead of landfilled), CO2-equivalent saved and energy saved. **It is an estimate,
+never a measurement**: the camera counts objects and weighs nothing.
+
+    estimate = target-stream objects counted per class x an assumed mass per item
+               x the saving of recycling over landfilling per tonne of that material
+
+Every figure is a **low-high range**: low = the lightest assumed item x the smallest saving of the
+materials the class can be, high = the heaviest x the largest. The assumptions are in one file,
+`configs/impact.yaml`:
+
+- **Item masses** are this project's assumptions for typical empty packaging (for example PET drink bottles
+  10 to 40 g, cans and tins 10 to 60 g, cardboard 20 to 300 g). They come from no published table and
+  are labelled as assumptions on the page.
+- **Savings per tonne** are the US EPA WARM v15 factors (Management Practices Chapters, November 2020),
+  copied as printed: Exhibit 2-2 (recycling), 6-18 (landfilling, national average), 7-7 and 7-11
+  (energy). For example aluminium cans 0.02 - (-9.13) = 9.15 t CO2e and 153.03 million Btu per short
+  ton. WARM has no recycling factor for LDPE film or for liquid-food cartons, so those two classes use a
+  range from **zero** (no saving claimed) to the nearest WARM material (mixed plastics, mixed paper).
+  `tests/test_impact.py` pins every factor and checks the arithmetic by hand.
+
+On the student's demo run of 2026-11-18 (`outputs/dashboard_demo_sortwaste_test_scene_20261118_113404`):
+109 target-stream objects, recovered material 1.2 to 6.5 kg, CO2e saved 1.2 to 6.4 kg, energy saved 54 to
+303 MJ; at that rate 114 to 602 kg of material per hour of belt. The spread (a factor of about 5) is the
+honest size of the uncertainty. Three limits are stated on the page: WARM describes US conditions and
+SortWaste was filmed in Portugal; the detector misses objects (713 of 839 test objects counted, metal 1 of
+16), so the counts and the estimate are low; and the share of a recovered object that a recycler can
+actually use is not known. Section 7 of `docs/DESIGN.md` stays true: no mass purity is reported.
+
+### 7.5 Learning from the operator: the review queue and active learning (added 2026-11-18, A-01)
+
+**The queue.** While a dashboard run is on, the detector decodes down to a score of 0.3. A detection
+scored at least 0.3 but below its counting threshold (0.7) is **uncertain**: the application does not
+count it, and its crop, cut like the training crops, is queued (one frame in five, at most 300 per
+run; `wsc/quality_control/review.py`). The dashboard's **Review** page shows each crop with the
+detector's class; the operator confirms it, corrects it to another class, "not waste" or "unknown",
+or discards it. A labelled crop moves to `data/verified/<label>/` with a row in `labels.csv`. Decoding
+lower changes none of the counted boxes (a box can only be suppressed by a higher-scoring one;
+`tests/test_app.py` compares the two on real frames). Crops from a **test scene**, the demo video
+among them, are marked and never trained on, or the test split would leak into training. On the demo
+scene the queue collected 194 crops; the counts, purity and alerts were the same as without it.
+
+**Is a corrected crop worth anything?** No operator has labelled crops yet, so the experiment
+(stage `active`, `configs/active.yaml`, fixed before the run, approved by the student) **simulates the
+operator with the annotations**: an uncertain detection takes the class of the annotated object it
+overlaps (IoU at least 0.5). The pool is the validation scenes, which the detector never trained on,
+without the 13 objects shared with test.
+
+- On 780 validation frames the detector made 13,379 detections down to 0.3; 5,086 were uncertain.
+  1,357 of those (27%) overlap no object, and of the rest the detector's class is **wrong for 50.0%**,
+  against 20.6% for the detections it counts. The queue does collect the detector's mistakes.
+- One crop per uncertain object (its least confident detection): **704 objects**, 4.6% more crops
+  than the 15,225 of training. Control: as many objects drawn at random from everything the detector
+  boxes, one detection each.
+- Three conditions fine-tune the selected GoogLeNet for 5 epochs at learning rate 0.003, two seeds
+  each, and keep the last epoch (the validation split is now partly training data, so it cannot choose
+  one): A without added crops (the effect of the extra training itself), B with the corrected uncertain
+  crops, C with the random ones.
+
+| condition | test macro-F1, seed 1 / seed 2 |
+|---|---|
+| the selected model, before | 0.655 |
+| A: training crops only | 0.655 / 0.658 |
+| B: + 704 corrected uncertain crops | 0.652 / 0.661 |
+| C: + 704 random crops | 0.643 / 0.657 |
+
+Paired differences (95% intervals over test objects): **B - A -0.002 (-0.015 to +0.011) and +0.003
+(-0.010 to +0.016)**; B - C +0.009 (-0.000 to +0.018) and +0.005 (-0.003 to +0.013). Per class, metal
+recall rose from 0.648 (A) to 0.695 (B), mean of the two seeds: 3 of the 64 metal test crops.
+
+**Reading.** On this classifier, 704 perfectly corrected uncertain crops do not measurably change test
+macro-F1: every interval of B - A includes zero. Against random crops of the same budget the uncertain
+ones are ahead in both seeds, but each interval touches zero. Three reasons are plain: the added crops
+are under 5% of the training set; the classifier is not the model that made the uncertain decisions
+(the detector is, and a class label on a crop cannot retrain a detector, which needs boxes on whole
+frames); and the operator here never errs, so a real one would do no better. What the queue shows
+beyond doubt is where the system is weak: half of what it is unsure of, it has wrong. The pipeline is
+in place (queue, Review page, `data/verified/`, `train.bat active`, which adds the operator's own crops
+as a fourth condition once there are 20 or more), and the honest result of this experiment is that
+improving the deployed system needs corrected **boxes** for the detector, gathered the same way.
+
 ---
 
 ## 8. Evaluation of the whole system
@@ -1174,6 +1272,82 @@ Some error is in the reference itself:
 
 Chapter 10 turns these into limits of use; chapter 11 weighs them.
 
+### 9.6 Objects the detector was never taught: the unknown-object check (added 2026-11-18, O-01)
+
+The detector knows 8 classes and must put every box into one of them, so glass, a battery or a shoe on
+the belt would be called PET or a carton. The student asked for a pathway that flags such objects
+for inspection instead, evaluated on held-out categories with the unknown-detection AUROC and the false
+rejection rate, and noted that low classification confidence alone is not a reliable unknown detector.
+
+**The check** (`wsc/quality_control/openset.py`, stage `openset`, `reports/openset/OPENSET_REPORT.md`).
+Each detected box is cut out as the training crops were and passed through the selected GoogLeNet. Four
+scores of how unlike the training crops it is were compared: low confidence (max softmax, the baseline
+the brief distrusts), energy (log-sum-exp of the logits), the Mahalanobis distance of the 1,024
+penultimate features to the nearest class mean, and the distance to the 10th nearest training crop in
+that feature space (kNN). The rules were fixed before the run (`configs/openset.yaml`): the score with the
+best mean **validation** AUROC wins, and the threshold rejects 5% of the known validation crops. A track
+is flagged when the mean score of its crops is above it. **Flag only** (the student's decision): a
+flagged object is drawn as `UNKNOWN - inspect`, counted and logged; the purity and the alerts do not
+change.
+
+**Held-out SortWaste classes (in-domain).** GoogLeNet was trained 8 more times with the selected run's
+settings, each time without one class (about 80 minutes of GPU). The left-out class's crops are the
+unknowns: same belt, same camera, so nothing but the object is new. Mean over the 8 runs (validation
+chose; test reported):
+
+| score | mean validation AUROC | mean test AUROC | left-out test crops flagged | known test crops rejected |
+|---|---|---|---|---|
+| low confidence (max softmax) | 0.629 | 0.641 | 10.0% | 5.5% |
+| energy | 0.631 | 0.645 | 10.9% | 5.3% |
+| Mahalanobis distance | 0.637 | 0.629 | 7.9% | 5.2% |
+| **kNN distance (chosen)** | **0.697** | **0.679** | 11.0% | 5.7% |
+
+The distance in feature space separates new classes better than low confidence, as the brief expected,
+but no score separates them well: test AUROC per left-out class runs from 0.534 (`pet`, which the
+network confuses with `pet_oleo` and `pead` anyway) to 0.793 (`metal`), and at 5% false rejection only
+about one left-out crop in nine is flagged. A material that looks like a known one is not "unknown" to
+these features.
+
+**The application's check.** The full classifier, kNN score, threshold 0.6494: on the test split 6.1%
+of 3,314 known crops and **3.2% of 839 known objects** (mean over the object's crops, the rule the
+application applies to a track) are wrongly flagged. Rare classes are flagged more: metal 2 of 16
+objects (12.5%), `ecal` 5.4%, `pet` 1.1%.
+
+**TACO, outdoor litter photos (test only).** 431 photos: 399 objects of 8 categories SortWaste does not
+have (cigarettes 271, glass bottles and jars, styrofoam, foam containers, food waste, rope, shoes) and,
+as a control, 481 objects of categories it has (drink bottles, cans, film, drink cartons, corrugated
+carton). Chosen score, AUROC (95% interval over photos and objects):
+
+| comparison | what differs | AUROC |
+|---|---|---|
+| (a) SortWaste test against TACO unknowns | object **and** background | 0.809 (0.770 to 0.846) |
+| (b) TACO known classes against TACO unknowns | object only | 0.608 (0.553 to 0.662) |
+| (c) SortWaste test against TACO known classes | background only | 0.765 (0.742 to 0.788) |
+
+(a) is what a naive evaluation would report, but (c) shows that most of it is the change from belt to
+ground: the same score separates the belt from TACO objects of the **known** classes almost as well.
+With the background held fixed, (b) the new objects still score higher than the known ones, but weakly. At the threshold,
+38.8% of the TACO unknowns are flagged and 17.3% of the TACO objects of known classes. (Mahalanobis would
+have scored higher on TACO, 0.891 / 0.658 / 0.820, but lower on the in-domain test; it was not chosen,
+because the rule chose on validation, before TACO was scored.)
+
+**Would the detector even box them?** At the application's threshold the detector puts a box on
+0 to 4% of the TACO objects of any category (up to 12% at a score of 0.3): it was trained on one belt
+and does not recognise litter on the ground as objects. An object without a box cannot be flagged, so
+on TACO-like scenes the pathway would see almost nothing. On the belt it catches only unknown objects
+the detector mistakes for a known class.
+
+**Cost.** The check adds 26.4 ms per frame (median, 95th percentile 71.8 ms; 11 objects per frame,
+GPU. Split up in a separate profile on 40 test frames: about 16 ms for the GoogLeNet features of the
+crops, 6 ms for the kNN search on the CPU, 5 ms for cutting the crops). The chain with it runs at about 21 frames per second, above the belt's 5. Moving the
+kNN search to the GPU would save about 5 ms (measured, not built).
+
+**Reading.** The check is better than low confidence alone and costs few false alarms (3% of known
+objects), but it detects only a minority of unseen materials and responds to backgrounds as much as to
+objects. It is a prompt for an operator, never a guarantee that an unflagged object is one of the 8
+classes. A real evaluation needs unknown objects **on the belt**: glass, batteries and textiles filmed at
+the plant.
+
 ---
 
 ## 10. Responsible use and limits
@@ -1225,6 +1399,10 @@ dataset is in the repository.
 - Every run records what it saw: per-frame and per-detection CSV files and a summary, so an alert or
   a reading can be traced back to the boxes behind it.
 - The outputs name count purity as an image-based proxy; the camera mode states its limits at start.
+- The impact estimate is shown only as ranges and called an estimate wherever it appears (7.4); an
+  object flagged `UNKNOWN - inspect` changes no count, and an unflagged one is not shown to be known
+  (9.6); crops from test scenes are refused for training, so operator labels cannot leak into the test
+  split (7.5).
 - The report states every number with its test split, its uncertainty where it could be measured,
   and the cases where a result did not hold (D-02, V-02) or a first claim had to be corrected
   (problems 13, 16, 22 and 23 of `PROJECT_PROGRESS.md`).
@@ -1361,7 +1539,7 @@ is still the project's own code, trained and evaluated here.
 | `wsc/` | the library: `fundamentals`, `tensor_math`, `learning_rules` (NumPy only); `data`, `models`, `train`, `evaluation`, `quality_control`, `app`, `explain` (PyTorch); `dashboard` (the live dashboard: server, statistics, PDF report, and its page) | 60 modules, 7,332 lines of Python; the dashboard's page 1,691 lines of HTML, CSS and JavaScript |
 | `tools/` | one `run_<stage>.py` and one `plot_<stage>.py` per pipeline stage, plus the audit, the preparation, the GPU probe, the metric dashboard and the submission zip | 31 scripts, 11,729 lines |
 | `configs/` | one YAML file per stage, and the acceptance targets; every setting and every decision rule lives here | 14 files |
-| `tests/` | `unittest` modules, run by `test.bat` | 35 files, 325 tests |
+| `tests/` | `unittest` modules, run by `test.bat` | 40 files, 366 tests |
 | `gui/` | the graphical front end: a Tauri app (`src-tauri/`, Rust) and its page (`ui/`), started by `gui.bat` | 465 lines of Rust with 4 unit tests, 391 lines of HTML, CSS and JavaScript |
 | `docs/` | design, dataset card, experiment log, roadmap, this report | |
 | `reports/`, `experiments/`, `models/` | what the stages wrote: reports with `results.json` and figures; one folder per training run with its configuration and per-epoch metrics; the selected weights | |
@@ -1398,8 +1576,8 @@ flowchart LR
 | File | What it does |
 |---|---|
 | `setup.bat` | checks Python, packages, GPU, datasets and disk space; `setup.bat install` installs the pinned packages first |
-| `train.bat` | runs the 14 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
-| `test.bat` | runs the 325 tests (about a minute and a half) |
+| `train.bat` | runs the 16 pipeline stages in order (`audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `openset`, `active`, `dashboard`), skips finished ones, stops at the first failure; `train.bat STAGE` runs one; `train.bat smoke` runs every stage on a small subset in about 15 minutes |
+| `test.bat` | runs the 366 tests (about a minute and a half) |
 | `run.bat`, `gui.bat` | start the application from the command prompt or in a window (chapter 7) |
 | `dashboard.bat` | starts the live plant dashboard (section 7.3) |
 | `package.bat` | builds the submission zip: the repository with its history, every trained weight file, the demo video and the GUI program |
@@ -1431,12 +1609,12 @@ segmentation 120, the rare-class study 31 (6 runs), the VAE 7.
 
 ### 13.4 Testing
 
-The 325 tests are of two kinds:
+The 366 tests are of two kinds:
 - **Unit tests on hand-computed cases**: gradient checks of the MLP and the expression graph; the
   optimizers' update rules and stability limits; IoU, complete IoU, NMS and COCO-style AP; label
   assignment and box coding; mIoU, Dice and area purity; the hand-written LSTM and RNN steps against
   PyTorch's; the VAE's KL term; purity windows, the tracker and the belt shift; the application chain
-  on real frames; Grad-CAM against the class activation map and a two-map network worked by hand; the
+  on real frames, with the review queue leaving the counted boxes unchanged; the four unknown-object scores, AUROC and the track rule by hand; the impact estimate against the EPA WARM tables; the review queue and its refusal of test-scene crops; Grad-CAM against the class activation map and a two-map network worked by hand; the
   dashboard's statistics on hand-made tables, a scripted run saved and read back, the server's
   refusals, and its crops against the stored training crops; a rule that fails if a from-scratch
   package imports PyTorch; and one that fails on a control character in any text file.

@@ -157,6 +157,7 @@ class FakePipeline:
     """Plays a script of (classes in the frame, new objects counted) through the session."""
 
     class_names = NAMES
+    count_threshold = 0.7
     forecaster = None
 
     def __init__(self, script):

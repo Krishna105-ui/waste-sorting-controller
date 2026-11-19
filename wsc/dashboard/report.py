@@ -118,6 +118,13 @@ def page_summary(pdf, tb, k, run_id, pages):
             "carry that stream, every other object is a sorting error.  Purity is the same share over the last "
             f"{tb['window']} frames, which is what the alert rule watches.  Both count objects in images; neither is a mass.")
     fig.text(0.07, 0.148, "\n".join(wrap(text, 122)), fontsize=8.5, color=INK2, va="top", linespacing=1.4)
+    est = S.impact_of(tb)
+    rng = lambda v: f"{v[0]:,.2f} to {v[1]:,.2f}"  # noqa: E731
+    fig.text(0.07, 0.088, "Impact estimate (assumed masses, not measured)", fontsize=9.5, fontweight="bold")
+    text = (f"{est['objects_recovered']:,} target-stream objects: recovered material (= avoided disposal) {rng(est['recovered_kg'])} kg, "
+            f"CO2e saved {rng(est['co2e_kg'])} kg, energy saved {rng(est['energy_mj'])} MJ.  Objects counted x an assumed "
+            "mass per item x the EPA WARM v15 saving of recycling over landfill (configs/impact.yaml); the camera weighs nothing.")
+    fig.text(0.07, 0.071, "\n".join(wrap(text, 122)), fontsize=8.5, color=INK2, va="top", linespacing=1.4)
     pdf.savefig(fig)
     plt.close(fig)
 

@@ -1,0 +1,59 @@
+{
+  "status": "finished",
+  "config": {
+    "epochs": 30,
+    "batch_size": 128,
+    "momentum": 0.9,
+    "nesterov": true,
+    "warmup_epochs": 2,
+    "label_smoothing": 0.1,
+    "class_weighting": "balanced",
+    "augmentation": "full",
+    "amp": true,
+    "seed": 20261112,
+    "num_classes": 7,
+    "pretrained": true,
+    "arch": "googlenet",
+    "input_size": 128,
+    "weight_decay": 0.0001,
+    "lr": 0.03
+  },
+  "parameters": 5607079,
+  "class_weights": [
+    0.6628748707342296,
+    0.4695970695970696,
+    0.8486319505736981,
+    0.5659211300765156,
+    8.04602510460251,
+    5.197297297297298,
+    10.015625
+  ],
+  "steps_per_epoch": 105,
+  "best": {
+    "val_macro_f1": 0.6824785392022731,
+    "epoch": 29,
+    "val_accuracy": 0.799742018703644,
+    "val_loss": 0.9878897950976586,
+    "train_macro_f1": 0.926000110662515
+  },
+  "last": {
+    "epoch": 30,
+    "lr_end": 8.56379586744449e-09,
+    "train_loss_augmented": 1.2246568952287946,
+    "nonfinite_steps": 0,
+    "train_loss": 0.6156401270591207,
+    "train_accuracy": 0.9426713947990544,
+    "train_macro_f1": 0.9148850716100742,
+    "val_loss": 0.9973966703565995,
+    "val_accuracy": 0.799742018703644,
+    "val_macro_f1": 0.6775321062711365,
+    "train_seconds": 17.06,
+    "eval_seconds": 2.58,
+    "images_per_second": 788.0
+  },
+  "train_minutes": 8.49,
+  "images_per_second_mean": 791.8,
+  "diverged": false,
+  "peak_gpu_memory_allocated_mib": 1327,
+  "peak_gpu_memory_reserved_mib": 1670
+}

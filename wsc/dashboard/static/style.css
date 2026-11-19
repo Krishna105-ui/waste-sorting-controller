@@ -305,6 +305,22 @@ select option { background: #121b30; }
 iframe { width: 100%; height: 76vh; border: 1px solid var(--border); border-radius: 12px; background: #fcfcfb; }
 
 /* ---------- narrower windows ---------- */
+.impact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.imp { background: var(--inner); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.imp .label { color: var(--text-2); font-size: 13px; }
+.imp .v { font-size: 22px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.imp .v small { font-size: 13px; font-weight: 500; color: var(--text-2); margin-left: 6px; }
+.imp .foot { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.rv { background: var(--inner); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rv img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #000; }
+.rv-guess { font-weight: 600; font-size: 13.5px; }
+.rv-src { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.rv-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rv-actions .btn { flex: 1; }
+.rv-actions select { min-width: 0; flex: 1 1 100%; order: -1; background: var(--card); border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px 6px; font-size: 12.5px; }
+
 @media (max-width: 1280px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .g-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -322,6 +338,6 @@ iframe { width: 100%; height: 76vh; border: 1px solid var(--border); border-radi
   .main { padding: 16px 16px 32px; }
 }
 @media (max-width: 620px) {
-  .kpis, .g-4 { grid-template-columns: minmax(0, 1fr); }
+  .kpis, .g-4, .impact { grid-template-columns: minmax(0, 1fr); }
   .heat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

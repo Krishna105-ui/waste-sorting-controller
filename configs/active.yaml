@@ -1,0 +1,28 @@
+# Active learning (wsc/quality_control/review.py, tools/run_active.py). Fixed on 2026-11-18, before any run.
+
+# The review queue of the live dashboard. A detection is UNCERTAIN when its score is at least `low` but below the
+# threshold of its class: the application does not count it, an operator is asked what it is.
+queue:
+  low: 0.3
+  every_frames: 5            # one frame in five (1 s of the 5-fps footage): an object stays 5 to 10 frames in view
+  max_per_run: 300
+
+# Stage "active", experiment A-01: what corrected crops of uncertain detections are worth.
+# There is no real operator yet, so the dataset's annotations stand in for the operator: an uncertain detection
+# that overlaps an annotated object by IoU >= match_iou gets that object's class. This is stated in every output.
+experiment:
+  pool: val                  # the scenes the detector was not trained on; the objects shared with test are removed
+  match_iou: 0.5
+  # one crop per physical object: its least confident uncertain detection (lowest score)
+  # control: as many objects, drawn at random from every pool object the detector boxes at a score >= low,
+  # one random detection each (same budget, chosen without the detector's uncertainty)
+  fine_tune:                 # from the selected GoogLeNet (stage "classify"); the last epoch is kept, because the
+    lr: 0.003                # validation split is now partly training data and cannot choose an epoch
+    epochs: 5
+    warmup_epochs: 0
+  seeds: 2                   # the project seed and the next one
+  smoke_epochs: 1
+  bootstrap: 2000            # resamples of whole test objects for the 95% intervals
+  # operator labels in data/verified/ (crops of the 8 classes, never from a test scene) are added as a fourth
+  # condition when there are at least this many
+  min_operator_crops: 20

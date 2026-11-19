@@ -858,3 +858,62 @@ crop classifiers; the application labels objects with the detector, so on the be
 second opinion. A separate check (`tests/test_dashboard_explain.py`) cuts six stored test crops
 again from their raw frames with the dashboard's own crop code and gets them pixel for pixel, so
 the objects the dashboard explains are cut the way the classifiers were trained.
+
+## O-01: an unknown-object check, on held-out classes and on TACO (2026-11-18 to 19)
+
+**Question.** The student asked (2026-11-18) for a pathway that flags objects of no SortWaste class
+for inspection instead of forcing them into one, evaluated on held-out categories with the AUROC and
+the false rejection rate; low confidence alone was expected not to be enough.
+**Setup** (fixed before the run; `configs/openset.yaml`, `tools/run_openset.py`,
+`wsc/quality_control/openset.py`). Four scores from one pass of the selected GoogLeNet over an
+object's crop: max softmax, energy, Mahalanobis distance of the 1,024 penultimate features (class
+means, one shared covariance from the training crops), distance to the 10th nearest training crop
+(kNN, cosine). (d) In-domain: GoogLeNet trained 8 times with the settings of
+`googlenet_imagenet_lr0.03`, each without one class (approved by the student, about 80 GPU minutes).
+Rule: the score with the best mean **validation** AUROC (left-out class against the other 7) is used;
+threshold at 5% false rejection of the known validation crops; a track is flagged by the mean score of
+its crops. TACO (the local copy, 715 photos) test only: 8 unknown categories and, as a control, 5
+categories of known classes; crops from the annotated boxes, cut like the training crops. Bootstrap
+1,000 resamples of objects (SortWaste) and photos (TACO).
+**Result** (`train.bat openset`; first run 00:05 to 01:35 on 2026-11-19 failed in its last step,
+problem 33; the rerun 01:36 to 01:48 skipped the finished trainings; `reports/openset/`). Mean over the
+8 left-out classes, validation / test AUROC: max softmax 0.629 / 0.641, energy 0.631 / 0.645,
+Mahalanobis 0.637 / 0.629, **kNN 0.697 / 0.679 (chosen)**. Test AUROC of kNN per left-out class: `pet`
+0.534, `pead` 0.723, `mixed_plastic_soft` 0.657, `ecal` 0.631, `metal` 0.793, `cardboard` 0.712,
+`mixed_plastic_rigid` 0.630, `pet_oleo` 0.756. Full classifier, threshold 0.6494: known test crops
+flagged 6.1% of 3,314, known test objects 3.2% of 839 (metal 2 of 16). TACO (431 photos, 399 unknown and
+481 known objects), kNN: (a) SortWaste test vs TACO unknown 0.809 (0.770 to 0.846), (b) TACO known vs
+TACO unknown 0.608 (0.553 to 0.662), (c) SortWaste test vs TACO known 0.765 (0.742 to 0.788); flagged
+at the threshold: TACO unknown 38.8%, TACO known 17.3%. The detector boxes 0 to 4% of the TACO objects
+at its threshold (at most 12% at 0.3). The check adds 26.4 ms per frame (median, 95 test frames, GPU).
+**Reading.** A feature-space distance beats low confidence in-domain, as the student expected, but
+every score is weak (mean test AUROC below 0.7). On TACO most of the separation comes from the
+background, not the object ((c) 0.765 against (a) 0.809), and the detector does not box litter on the
+ground at all, so TACO cannot show what the pathway would catch on the belt. The check is a prompt to
+inspect, never a guarantee; a real test needs unknown objects filmed on the belt.
+
+## A-01: active learning, the review queue simulated on the validation scenes (2026-11-19)
+
+**Question.** The student asked (2026-11-18) for a system that improves from operator feedback:
+uncertain detections queued, corrected by a person, added to a verified dataset, and a retraining
+experiment comparing performance before and after.
+**Setup** (fixed before the run; `configs/active.yaml`, `tools/run_active.py`,
+`wsc/quality_control/review.py`). Uncertain = detector score at least 0.3 and below the class
+threshold (0.7). No operator labels exist yet, so the annotations stand in for the operator (approved
+by the student): a detection overlapping an annotated object at IoU 0.5 or more takes its class. Pool:
+the 780 validation frames, detections on the 13 objects shared with test removed. B: one crop per
+uncertain object, its lowest-scoring detection; C: as many objects drawn at random from all matched
+pool detections, one each; A: none. Each fine-tunes `googlenet_imagenet_lr0.03` from its weights for 5
+epochs at lr 0.003 (class weighting and augmentation as selected), the last epoch kept, seeds 20261112
+and 20261113. Test macro-F1 per crop; paired bootstrap over test objects, 2,000 resamples.
+**Result** (`train.bat active`, 2026-11-19, 01:53 to 02:08; `reports/active/`). Pool: 13,379
+detections, 5,086 uncertain, 1,357 of them on no annotated object; detector class wrong for 50.0% of
+the matched uncertain detections and 20.6% of the counted ones; budget 704 objects. Test macro-F1:
+before 0.655; A 0.655 / 0.658; B 0.652 / 0.661; C 0.643 / 0.657. B - A -0.002 (-0.015 to +0.011) /
++0.003 (-0.010 to +0.016); B - C +0.009 (-0.000 to +0.018) / +0.005 (-0.003 to +0.013); C - A -0.011
+(-0.024 to +0.003) / -0.001 (-0.014 to +0.013).
+**Reading.** No measurable gain from 704 corrected uncertain crops (4.6% more training crops) on the
+crop classifier; uncertain crops are slightly ahead of random ones in both seeds but neither interval
+excludes zero. The queue is informative (half of the uncertain detections are misclassified), but the
+model that would profit is the detector, which needs corrected boxes, not crop labels. The operator was
+simulated and never errs: a real one cannot do better than this.

@@ -1,6 +1,6 @@
 # Final Presentation: Slide Content
 
-Content for the final presentation (deliverable 24): 16 slides of about one minute each. Per slide:
+Content for the final presentation (deliverable 24): 17 slides of about one minute each. Per slide:
 the title, the text on the slide (short; the speaker says the rest), the figure to put on it (all in the
 repository), and speaker notes. Every number comes from `docs/REPORT.md` and `reports/dashboard.html`.
 
@@ -207,7 +207,26 @@ model.
 
 ---
 
-### 14. Responsible use and recommendation
+### 14. Added on 18 November: impact, unknown objects, learning from the operator
+
+**On the slide:**
+- Impact estimate: 1.2 to 6.5 kg recovered, 1.2 to 6.4 kg CO2e saved on the demo scene; **ranges** from
+  assumed masses and EPA WARM factors; the camera weighs nothing
+- Unknown objects: distance in feature space beats low confidence (AUROC 0.679 vs 0.641 on held-out
+  classes); 3.2% of known objects falsely flagged; on TACO the background explains most of it
+- Active learning: half of the uncertain detections are wrong, but 704 corrected crops give no
+  measurable gain (operator simulated); the detector needs corrected boxes
+
+**Figure:** `docs/figures/live_dashboard_overview.jpg` (impact card at the bottom) or
+`docs/figures/live_dashboard_review.jpg`
+
+**Notes:** Three honest results: an estimate that never pretends to weigh, a check that helps but must
+not be trusted as a guarantee, and a learning loop whose first experiment shows where the gain would
+have to come from. Each rule was fixed before its run (O-01, A-01).
+
+---
+
+### 15. Responsible use and recommendation
 
 **On the slide:**
 - **No-go** for autonomous use: grading or pricing bales, stopping a line
@@ -221,11 +240,11 @@ model.
 
 ---
 
-### 15. Engineering and reproducibility
+### 16. Engineering and reproducibility
 
 **On the slide:**
 - Everything through batch files: `setup.bat`, `train.bat`, `run.bat`, `dashboard.bat`, `test.bat`
-- 325 tests: hand-computed unit tests, and artifact tests that re-derive every stored choice and result
+- 366 tests: hand-computed unit tests, and artifact tests that re-derive every stored choice and result
 - Decision rules written down before each run; the test split never used to choose
 - About 10.5 GPU hours of training on one laptop; seeds and versions pinned
 
@@ -236,7 +255,7 @@ numerical failure that appeared only at full scale.
 
 ---
 
-### 16. Summary
+### 17. Summary
 
 **On the slide:** a working controller on a 4 GB laptop: every acceptance target met, every result
 traceable to a stored file; ready for a supervised pilot, not for autonomous use. Questions?

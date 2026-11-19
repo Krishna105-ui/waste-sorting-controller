@@ -1,0 +1,13 @@
+{
+  "classifier_group": "googlenet_imagenet",
+  "classifier_run": "googlenet_imagenet_lr0.03",
+  "score": "knn",
+  "threshold": 0.6494229167699814,
+  "knn_k": 10,
+  "stats": "stats.npz",
+  "suffix": "",
+  "false_rejection_val": 0.05,
+  "made": "2026-11-19 01:43",
+  "smoke": false,
+  "rule": "score with the best mean validation AUROC over the leave-one-class-out runs; threshold at 5% false rejection of the known validation crops"
+}

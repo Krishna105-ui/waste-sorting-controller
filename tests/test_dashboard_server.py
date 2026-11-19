@@ -160,8 +160,9 @@ class ServerTest(unittest.TestCase):
         status, ctype, data = self.request("GET", f"/api/export?run={self.saved.name}&kind=classes")
         self.assertEqual((status, ctype.split(";")[0]), (200, "text/csv"))
         lines = data.decode("utf-8").splitlines()
-        self.assertEqual(lines[0], "class,in_target_stream,objects_counted,share_of_counted")
-        self.assertEqual(lines[1:], ["pet,yes,2,0.6667", "metal,no,1,0.3333"])
+        self.assertEqual(lines[0], "class,in_target_stream,objects_counted,share_of_counted," + ",".join(S.impact.CSV_FIELDS))
+        # 2 PET bottles of 10-40 g, WARM PET saving (0.02 + 1.04) t CO2e and (0.27 + 28.59) million Btu per short ton
+        self.assertEqual(lines[1:], ["pet,yes,2,0.6667,0.02,0.08,0.0234,0.0935,0.6713,2.6851", "metal,no,1,0.3333,,,,,,"])
 
         status, _, data = self.request("GET", f"/api/export?run={self.saved.name}&kind=alerts")
         rows = data.decode("utf-8").splitlines()

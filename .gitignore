@@ -47,6 +47,8 @@ Thumbs.db
 models/qc/detections_*.npz
 # the dashboard's case bank: 194 test crops of the dataset (7 MB; train.bat explain rebuilds it, the zip carries it)
 models/explain/*.npz
+# the unknown-object check's statistics: features of the 15,225 training crops (51 MB; train.bat openset rebuilds them, the zip carries them)
+models/openset/*.npz
 
 # The GUI's build output (gui.bat rebuilds it) and the copied program (it goes into the submission zip).
 gui/src-tauri/target/
@@ -55,3 +57,4 @@ gui/WasteSortingGUI.exe
 
 # The submission zip (package.bat).
 dist/
+data/verified/

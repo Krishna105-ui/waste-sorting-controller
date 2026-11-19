@@ -1,0 +1,923 @@
+{
+  "smoke": false,
+  "config": {
+    "classifier_group": "googlenet_imagenet",
+    "scores": [
+      "msp",
+      "energy",
+      "mahalanobis",
+      "knn"
+    ],
+    "knn_k": 10,
+    "ridge": 1e-06,
+    "leave_one_out": {
+      "epochs": 30,
+      "smoke_epochs": 1,
+      "smoke_classes": 2
+    },
+    "selection": {
+      "split": "val",
+      "false_rejection": 0.05
+    },
+    "taco": {
+      "root": "../TACO/TACO/data",
+      "unknown": [
+        "Cigarette",
+        "Glass bottle",
+        "Glass jar",
+        "Styrofoam piece",
+        "Foam food container",
+        "Food waste",
+        "Rope & strings",
+        "Shoe"
+      ],
+      "known": {
+        "Plastic drink bottle": "pet",
+        "Drink can": "metal",
+        "Plastic Film": "mixed_plastic_soft",
+        "Drink carton": "ecal",
+        "Corrugated carton": "cardboard"
+      },
+      "min_box_side": 16,
+      "smoke_images": 60
+    },
+    "coverage": {
+      "iou": 0.5,
+      "low_threshold": 0.3
+    },
+    "bootstrap": 1000,
+    "seed_offset": 1118
+  },
+  "class_names": [
+    "pet",
+    "pead",
+    "mixed_plastic_soft",
+    "ecal",
+    "metal",
+    "cardboard",
+    "mixed_plastic_rigid",
+    "pet_oleo"
+  ],
+  "device": {
+    "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+    "memory_total_mib": 4095,
+    "memory_free_at_start_mib": 3305,
+    "memory_budget_mib": 3105,
+    "torch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "cudnn": 91900
+  },
+  "classifier_run": "googlenet_imagenet_lr0.03",
+  "loco": [
+    {
+      "held_out": "pet",
+      "kept_epoch": 30,
+      "val_macro_f1_known": 0.6673697116728735,
+      "scores": {
+        "msp": {
+          "auroc": 0.5730149025933201,
+          "auroc_ci": [
+            0.5329431037264714,
+            0.6079715943233698
+          ],
+          "threshold": -0.27184143921151294,
+          "false_rejection": 0.05372217958557176,
+          "unknown_flagged": 0.08333333333333333,
+          "n_known": 2606,
+          "n_unknown": 708,
+          "val_auroc": 0.5884702424786558
+        },
+        "energy": {
+          "auroc": 0.5889120499846074,
+          "auroc_ci": [
+            0.5541933974328576,
+            0.6235397344432404
+          ],
+          "threshold": -2.1685215350507194,
+          "false_rejection": 0.03952417498081351,
+          "unknown_flagged": 0.052259887005649715,
+          "n_known": 2606,
+          "n_unknown": 708,
+          "val_auroc": 0.6014425647388756
+        },
+        "mahalanobis": {
+          "auroc": 0.4618985522327874,
+          "auroc_ci": [
+            0.4260101799400907,
+            0.4988913335279143
+          ],
+          "threshold": 2527.3484994675964,
+          "false_rejection": 0.049501151189562546,
+          "unknown_flagged": 0.00847457627118644,
+          "n_known": 2606,
+          "n_unknown": 708,
+          "val_auroc": 0.48762387057941337
+        },
+        "knn": {
+          "auroc": 0.5341191665474285,
+          "auroc_ci": [
+            0.49963643687745857,
+            0.5652581143062282
+          ],
+          "threshold": 0.6165230631828307,
+          "false_rejection": 0.06293169608595549,
+          "unknown_flagged": 0.03248587570621469,
+          "n_known": 2606,
+          "n_unknown": 708,
+          "val_auroc": 0.5943578569338942
+        }
+      }
+    },
+    {
+      "held_out": "pead",
+      "kept_epoch": 28,
+      "val_macro_f1_known": 0.7155657491677327,
+      "scores": {
+        "msp": {
+          "auroc": 0.6172147190532927,
+          "auroc_ci": [
+            0.5819520174310545,
+            0.6531419194404108
+          ],
+          "threshold": -0.3099749219090546,
+          "false_rejection": 0.055713704758031724,
+          "unknown_flagged": 0.1286549707602339,
+          "n_known": 2459,
+          "n_unknown": 855,
+          "val_auroc": 0.6485073632304924
+        },
+        "energy": {
+          "auroc": 0.6091160529764156,
+          "auroc_ci": [
+            0.5717292325581618,
+            0.6452523895831841
+          ],
+          "threshold": -2.2623698748750747,
+          "false_rejection": 0.054087027246848315,
+          "unknown_flagged": 0.1239766081871345,
+          "n_known": 2459,
+          "n_unknown": 855,
+          "val_auroc": 0.6441179301511146
+        },
+        "mahalanobis": {
+          "auroc": 0.7194323751632028,
+          "auroc_ci": [
+            0.6851055358303122,
+            0.7510987917718736
+          ],
+          "threshold": 2513.833298932435,
+          "false_rejection": 0.05124034160227735,
+          "unknown_flagged": 0.15321637426900586,
+          "n_known": 2459,
+          "n_unknown": 855,
+          "val_auroc": 0.7044194190859081
+        },
+        "knn": {
+          "auroc": 0.7229960831317823,
+          "auroc_ci": [
+            0.691849352591103,
+            0.7534333854329591
+          ],
+          "threshold": 0.6318876147270203,
+          "false_rejection": 0.052867019113460756,
+          "unknown_flagged": 0.18011695906432748,
+          "n_known": 2459,
+          "n_unknown": 855,
+          "val_auroc": 0.7013545530604236
+        }
+      }
+    },
+    {
+      "held_out": "mixed_plastic_soft",
+      "kept_epoch": 23,
+      "val_macro_f1_known": 0.705615302820501,
+      "scores": {
+        "msp": {
+          "auroc": 0.5799814227268932,
+          "auroc_ci": [
+            0.52911260600329,
+            0.6328470449419068
+          ],
+          "threshold": -0.28664623673654965,
+          "false_rejection": 0.05102040816326531,
+          "unknown_flagged": 0.0847457627118644,
+          "n_known": 2842,
+          "n_unknown": 472,
+          "val_auroc": 0.5570901953482869
+        },
+        "energy": {
+          "auroc": 0.6200984923484297,
+          "auroc_ci": [
+            0.571136042900541,
+            0.6741118377467273
+          ],
+          "threshold": -2.2398095707363685,
+          "false_rejection": 0.057353976073187894,
+          "unknown_flagged": 0.12076271186440678,
+          "n_known": 2842,
+          "n_unknown": 472,
+          "val_auroc": 0.5986498843292445
+        },
+        "mahalanobis": {
+          "auroc": 0.6399154927897518,
+          "auroc_ci": [
+            0.5986805001672089,
+            0.678652300887841
+          ],
+          "threshold": 2438.232106923006,
+          "false_rejection": 0.04574243490499648,
+          "unknown_flagged": 0.0826271186440678,
+          "n_known": 2842,
+          "n_unknown": 472,
+          "val_auroc": 0.6085151772733719
+        },
+        "knn": {
+          "auroc": 0.657263847970515,
+          "auroc_ci": [
+            0.6111684341220064,
+            0.7046701326937866
+          ],
+          "threshold": 0.6162931323051453,
+          "false_rejection": 0.06192821956368754,
+          "unknown_flagged": 0.125,
+          "n_known": 2842,
+          "n_unknown": 472,
+          "val_auroc": 0.6624167053105884
+        }
+      }
+    },
+    {
+      "held_out": "ecal",
+      "kept_epoch": 25,
+      "val_macro_f1_known": 0.6307851543282933,
+      "scores": {
+        "msp": {
+          "auroc": 0.6713868195752657,
+          "auroc_ci": [
+            0.6372259743504077,
+            0.701336054094184
+          ],
+          "threshold": -0.27434019493566797,
+          "false_rejection": 0.059713375796178345,
+          "unknown_flagged": 0.07481296758104738,
+          "n_known": 2512,
+          "n_unknown": 802,
+          "val_auroc": 0.685528325011668
+        },
+        "energy": {
+          "auroc": 0.6336189780326255,
+          "auroc_ci": [
+            0.5967196031596826,
+            0.6679534647563149
+          ],
+          "threshold": -2.175604168658904,
+          "false_rejection": 0.048964968152866245,
+          "unknown_flagged": 0.03865336658354115,
+          "n_known": 2512,
+          "n_unknown": 802,
+          "val_auroc": 0.6539186451739852
+        },
+        "mahalanobis": {
+          "auroc": 0.5528882808901313,
+          "auroc_ci": [
+            0.5183985618029939,
+            0.5862125520720005
+          ],
+          "threshold": 2250.948384319918,
+          "false_rejection": 0.048964968152866245,
+          "unknown_flagged": 0.06109725685785536,
+          "n_known": 2512,
+          "n_unknown": 802,
+          "val_auroc": 0.567456985455742
+        },
+        "knn": {
+          "auroc": 0.6306985819686453,
+          "auroc_ci": [
+            0.5976523579889957,
+            0.6658152492779721
+          ],
+          "threshold": 0.6573176980018616,
+          "false_rejection": 0.047372611464968156,
+          "unknown_flagged": 0.08354114713216958,
+          "n_known": 2512,
+          "n_unknown": 802,
+          "val_auroc": 0.6634243702375835
+        }
+      }
+    },
+    {
+      "held_out": "metal",
+      "kept_epoch": 20,
+      "val_macro_f1_known": 0.6542305595889643,
+      "scores": {
+        "msp": {
+          "auroc": 0.7079711538461538,
+          "auroc_ci": [
+            0.6176029248642735,
+            0.7908138106894496
+          ],
+          "threshold": -0.3054132513156858,
+          "false_rejection": 0.052307692307692305,
+          "unknown_flagged": 0.09375,
+          "n_known": 3250,
+          "n_unknown": 64,
+          "val_auroc": 0.6651936294787756
+        },
+        "energy": {
+          "auroc": 0.6458509615384616,
+          "auroc_ci": [
+            0.530701622867251,
+            0.7552958959227468
+          ],
+          "threshold": -2.3334467484598727,
+          "false_rejection": 0.05630769230769231,
+          "unknown_flagged": 0.125,
+          "n_known": 3250,
+          "n_unknown": 64,
+          "val_auroc": 0.6196143320817158
+        },
+        "mahalanobis": {
+          "auroc": 0.7780048076923077,
+          "auroc_ci": [
+            0.7100934531450521,
+            0.8401212661022832
+          ],
+          "threshold": 1991.0733849038452,
+          "false_rejection": 0.052307692307692305,
+          "unknown_flagged": 0.1875,
+          "n_known": 3250,
+          "n_unknown": 64,
+          "val_auroc": 0.770281773054159
+        },
+        "knn": {
+          "auroc": 0.7932548076923077,
+          "auroc_ci": [
+            0.7282374120740003,
+            0.858196351888764
+          ],
+          "threshold": 0.6772844433784484,
+          "false_rejection": 0.04830769230769231,
+          "unknown_flagged": 0.171875,
+          "n_known": 3250,
+          "n_unknown": 64,
+          "val_auroc": 0.7852534525552091
+        }
+      }
+    },
+    {
+      "held_out": "cardboard",
+      "kept_epoch": 25,
+      "val_macro_f1_known": 0.6953546821400599,
+      "scores": {
+        "msp": {
+          "auroc": 0.718126746628248,
+          "auroc_ci": [
+            0.635587812816982,
+            0.7988262480405045
+          ],
+          "threshold": -0.2930186206424406,
+          "false_rejection": 0.05213124808341,
+          "unknown_flagged": 0.11320754716981132,
+          "n_known": 3261,
+          "n_unknown": 53,
+          "val_auroc": 0.6293691342255789
+        },
+        "energy": {
+          "auroc": 0.6845451968084799,
+          "auroc_ci": [
+            0.5835289545065886,
+            0.7699807253819394
+          ],
+          "threshold": -2.2989350649654763,
+          "false_rejection": 0.045998160073597055,
+          "unknown_flagged": 0.11320754716981132,
+          "n_known": 3261,
+          "n_unknown": 53,
+          "val_auroc": 0.6554728716610208
+        },
+        "mahalanobis": {
+          "auroc": 0.600683897172415,
+          "auroc_ci": [
+            0.5192724083094048,
+            0.6886397250323499
+          ],
+          "threshold": 2119.424517418033,
+          "false_rejection": 0.05335786568537258,
+          "unknown_flagged": 0.0,
+          "n_known": 3261,
+          "n_unknown": 53,
+          "val_auroc": 0.6303465319042595
+        },
+        "knn": {
+          "auroc": 0.7116233589650125,
+          "auroc_ci": [
+            0.6179046722474449,
+            0.7863240290158368
+          ],
+          "threshold": 0.652637904882431,
+          "false_rejection": 0.05918429929469488,
+          "unknown_flagged": 0.05660377358490566,
+          "n_known": 3261,
+          "n_unknown": 53,
+          "val_auroc": 0.7151663242072528
+        }
+      }
+    },
+    {
+      "held_out": "mixed_plastic_rigid",
+      "kept_epoch": 29,
+      "val_macro_f1_known": 0.6824785392022731,
+      "scores": {
+        "msp": {
+          "auroc": 0.5756348321565713,
+          "auroc_ci": [
+            0.5170458427910096,
+            0.6291320688797541
+          ],
+          "threshold": -0.2890522582611936,
+          "false_rejection": 0.05719063545150502,
+          "unknown_flagged": 0.1111111111111111,
+          "n_known": 2990,
+          "n_unknown": 324,
+          "val_auroc": 0.5924043651711576
+        },
+        "energy": {
+          "auroc": 0.6496087782319666,
+          "auroc_ci": [
+            0.5937496905136851,
+            0.6999255240406445
+          ],
+          "threshold": -2.254146972279248,
+          "false_rejection": 0.06020066889632107,
+          "unknown_flagged": 0.13271604938271606,
+          "n_known": 2990,
+          "n_unknown": 324,
+          "val_auroc": 0.6337497421896277
+        },
+        "mahalanobis": {
+          "auroc": 0.5514926297534993,
+          "auroc_ci": [
+            0.5037439415272337,
+            0.6010307960230635
+          ],
+          "threshold": 2321.5326673249483,
+          "false_rejection": 0.06822742474916388,
+          "unknown_flagged": 0.027777777777777776,
+          "n_known": 2990,
+          "n_unknown": 324,
+          "val_auroc": 0.6131750501092205
+        },
+        "knn": {
+          "auroc": 0.6295955654651307,
+          "auroc_ci": [
+            0.581307114639886,
+            0.6715918869101501
+          ],
+          "threshold": 0.5876150131225586,
+          "false_rejection": 0.0665551839464883,
+          "unknown_flagged": 0.06481481481481481,
+          "n_known": 2990,
+          "n_unknown": 324,
+          "val_auroc": 0.6792930127406752
+        }
+      }
+    },
+    {
+      "held_out": "pet_oleo",
+      "kept_epoch": 27,
+      "val_macro_f1_known": 0.6800331726977287,
+      "scores": {
+        "msp": {
+          "auroc": 0.6842502203240458,
+          "auroc_ci": [
+            0.593870981043522,
+            0.76082507037452
+          ],
+          "threshold": -0.3211359296690807,
+          "false_rejection": 0.06162294081757169,
+          "unknown_flagged": 0.1111111111111111,
+          "n_known": 3278,
+          "n_unknown": 36,
+          "val_auroc": 0.6678528708133972
+        },
+        "energy": {
+          "auroc": 0.7252559148532303,
+          "auroc_ci": [
+            0.6461467858834705,
+            0.7973594514455663
+          ],
+          "threshold": -2.3309489740512057,
+          "false_rejection": 0.06284319707138498,
+          "unknown_flagged": 0.16666666666666666,
+          "n_known": 3278,
+          "n_unknown": 36,
+          "val_auroc": 0.6396531100478469
+        },
+        "mahalanobis": {
+          "auroc": 0.731145346078232,
+          "auroc_ci": [
+            0.6454900029184805,
+            0.8145885644803594
+          ],
+          "threshold": 2126.778575545209,
+          "false_rejection": 0.046674801708358755,
+          "unknown_flagged": 0.1111111111111111,
+          "n_known": 3278,
+          "n_unknown": 36,
+          "val_auroc": 0.7133298444976076
+        },
+        "knn": {
+          "auroc": 0.7555928411633109,
+          "auroc_ci": [
+            0.6937775624817575,
+            0.8149383698657419
+          ],
+          "threshold": 0.6514042973518371,
+          "false_rejection": 0.057962172056131786,
+          "unknown_flagged": 0.16666666666666666,
+          "n_known": 3278,
+          "n_unknown": 36,
+          "val_auroc": 0.7710227272727272
+        }
+      }
+    }
+  ],
+  "selection": {
+    "mean_val_auroc": {
+      "msp": 0.6293020157197515,
+      "energy": 0.6308273850466788,
+      "mahalanobis": 0.6368935814949602,
+      "knn": 0.6965361252897941
+    },
+    "mean_test_auroc": {
+      "msp": 0.6409476021129739,
+      "energy": 0.6446258030967771,
+      "mahalanobis": 0.6294326727215409,
+      "knn": 0.6793930316130166
+    },
+    "mean_test_flagged": {
+      "msp": 0.10009085047231406,
+      "energy": 0.10915535460749076,
+      "mahalanobis": 0.07897552686637554,
+      "knn": 0.11013802962113736
+    },
+    "mean_test_false_rejection": {
+      "msp": 0.05542777312040327,
+      "energy": 0.053159983100338926,
+      "mahalanobis": 0.05200208503753626,
+      "knn": 0.0571386117291349
+    },
+    "score": "knn"
+  },
+  "full": {
+    "threshold": 0.6494229167699814,
+    "test_crops": 3314,
+    "test_objects": 839,
+    "test_false_rejection_crops": 0.06095353047676524,
+    "test_false_rejection_objects": 0.03218116805721097,
+    "val_false_rejection_crops": 0.050236406619385346,
+    "per_class": [
+      {
+        "class": "pet",
+        "crops": 708,
+        "crops_flagged": 0.02824858757062147,
+        "objects": 178,
+        "objects_flagged": 0.011235955056179775
+      },
+      {
+        "class": "pead",
+        "crops": 855,
+        "crops_flagged": 0.056140350877192984,
+        "objects": 217,
+        "objects_flagged": 0.02304147465437788
+      },
+      {
+        "class": "mixed_plastic_soft",
+        "crops": 472,
+        "crops_flagged": 0.07627118644067797,
+        "objects": 120,
+        "objects_flagged": 0.041666666666666664
+      },
+      {
+        "class": "ecal",
+        "crops": 802,
+        "crops_flagged": 0.07356608478802992,
+        "objects": 204,
+        "objects_flagged": 0.05392156862745098
+      },
+      {
+        "class": "metal",
+        "crops": 64,
+        "crops_flagged": 0.296875,
+        "objects": 16,
+        "objects_flagged": 0.125
+      },
+      {
+        "class": "cardboard",
+        "crops": 53,
+        "crops_flagged": 0.07547169811320754,
+        "objects": 14,
+        "objects_flagged": 0.0
+      },
+      {
+        "class": "mixed_plastic_rigid",
+        "crops": 324,
+        "crops_flagged": 0.033950617283950615,
+        "objects": 81,
+        "objects_flagged": 0.024691358024691357
+      },
+      {
+        "class": "pet_oleo",
+        "crops": 36,
+        "crops_flagged": 0.1388888888888889,
+        "objects": 9,
+        "objects_flagged": 0.0
+      }
+    ]
+  },
+  "taco": {
+    "images_used": 431,
+    "images_skipped": 0,
+    "skipped": [],
+    "n_unknown": 399,
+    "n_known": 481,
+    "auroc": {
+      "msp": {
+        "a": {
+          "auroc": 0.6258971205926706,
+          "auroc_ci": [
+            0.5682837866709711,
+            0.6808008687422455
+          ],
+          "threshold": -0.27292587247629874,
+          "false_rejection": 0.04978877489438745,
+          "unknown_flagged": 0.11528822055137844,
+          "n_known": 3314,
+          "n_unknown": 399
+        },
+        "b": {
+          "auroc": 0.4488299751457646,
+          "auroc_ci": [
+            0.3966191699106532,
+            0.5041714620851788
+          ],
+          "threshold": -0.27292587247629874,
+          "false_rejection": 0.11434511434511435,
+          "unknown_flagged": 0.11528822055137844,
+          "n_known": 481,
+          "n_unknown": 399
+        },
+        "c": {
+          "auroc": 0.6921521121883222,
+          "auroc_ci": [
+            0.6641473664951083,
+            0.719051236506481
+          ],
+          "threshold": -0.27292587247629874,
+          "false_rejection": 0.04978877489438745,
+          "unknown_flagged": 0.11434511434511435,
+          "n_known": 3314,
+          "n_unknown": 481
+        }
+      },
+      "energy": {
+        "a": {
+          "auroc": 0.6778904110003433,
+          "auroc_ci": [
+            0.6293070269628648,
+            0.730420623373621
+          ],
+          "threshold": -2.4523133639121557,
+          "false_rejection": 0.06004828002414001,
+          "unknown_flagged": 0.20050125313283207,
+          "n_known": 3314,
+          "n_unknown": 399
+        },
+        "b": {
+          "auroc": 0.4419833367201788,
+          "auroc_ci": [
+            0.39012548868774244,
+            0.49399565132888956
+          ],
+          "threshold": -2.4523133639121557,
+          "false_rejection": 0.24324324324324326,
+          "unknown_flagged": 0.20050125313283207,
+          "n_known": 481,
+          "n_unknown": 399
+        },
+        "c": {
+          "auroc": 0.7460154551283097,
+          "auroc_ci": [
+            0.7208371076288332,
+            0.7716878842626392
+          ],
+          "threshold": -2.4523133639121557,
+          "false_rejection": 0.06004828002414001,
+          "unknown_flagged": 0.24324324324324326,
+          "n_known": 3314,
+          "n_unknown": 481
+        }
+      },
+      "mahalanobis": {
+        "a": {
+          "auroc": 0.8910961773776627,
+          "auroc_ci": [
+            0.8715721753444664,
+            0.9096438908386435
+          ],
+          "threshold": 2085.5822822324603,
+          "false_rejection": 0.05250452625226312,
+          "unknown_flagged": 0.43358395989974935,
+          "n_known": 3314,
+          "n_unknown": 399
+        },
+        "b": {
+          "auroc": 0.6575586575586576,
+          "auroc_ci": [
+            0.6144402309449669,
+            0.7040329181327717
+          ],
+          "threshold": 2085.5822822324603,
+          "false_rejection": 0.2390852390852391,
+          "unknown_flagged": 0.43358395989974935,
+          "n_known": 481,
+          "n_unknown": 399
+        },
+        "c": {
+          "auroc": 0.820160674113601,
+          "auroc_ci": [
+            0.7981915306532827,
+            0.8412921896603861
+          ],
+          "threshold": 2085.5822822324603,
+          "false_rejection": 0.05250452625226312,
+          "unknown_flagged": 0.2390852390852391,
+          "n_known": 3314,
+          "n_unknown": 481
+        }
+      },
+      "knn": {
+        "a": {
+          "auroc": 0.8093037361055021,
+          "auroc_ci": [
+            0.7703260054736554,
+            0.8460913017449627
+          ],
+          "threshold": 0.6494229167699814,
+          "false_rejection": 0.06095353047676524,
+          "unknown_flagged": 0.38847117794486213,
+          "n_known": 3314,
+          "n_unknown": 399
+        },
+        "b": {
+          "auroc": 0.608042976464029,
+          "auroc_ci": [
+            0.5525927430577958,
+            0.661906403840822
+          ],
+          "threshold": 0.6494229167699814,
+          "false_rejection": 0.17255717255717257,
+          "unknown_flagged": 0.38847117794486213,
+          "n_known": 481,
+          "n_unknown": 399
+        },
+        "c": {
+          "auroc": 0.7654799082077296,
+          "auroc_ci": [
+            0.7418589068015402,
+            0.7884223950123296
+          ],
+          "threshold": 0.6494229167699814,
+          "false_rejection": 0.06095353047676524,
+          "unknown_flagged": 0.17255717255717257,
+          "n_known": 3314,
+          "n_unknown": 481
+        }
+      }
+    },
+    "at_threshold": {
+      "unknown": 0.38847117794486213,
+      "known": 0.17255717255717257
+    },
+    "detector_app_threshold": 0.7,
+    "per_category": [
+      {
+        "category": "Cigarette",
+        "side": "unknown",
+        "n": 271,
+        "flagged": 0.46863468634686345,
+        "boxed_app": 0.0,
+        "boxed_low": 0.0
+      },
+      {
+        "category": "Glass bottle",
+        "side": "unknown",
+        "n": 41,
+        "flagged": 0.1951219512195122,
+        "boxed_app": 0.024390243902439025,
+        "boxed_low": 0.07317073170731707
+      },
+      {
+        "category": "Glass jar",
+        "side": "unknown",
+        "n": 6,
+        "flagged": 0.16666666666666666,
+        "boxed_app": 0.0,
+        "boxed_low": 0.0
+      },
+      {
+        "category": "Styrofoam piece",
+        "side": "unknown",
+        "n": 44,
+        "flagged": 0.2727272727272727,
+        "boxed_app": 0.0,
+        "boxed_low": 0.0
+      },
+      {
+        "category": "Foam food container",
+        "side": "unknown",
+        "n": 11,
+        "flagged": 0.0,
+        "boxed_app": 0.0,
+        "boxed_low": 0.0
+      },
+      {
+        "category": "Food waste",
+        "side": "unknown",
+        "n": 8,
+        "flagged": 0.5,
+        "boxed_app": 0.0,
+        "boxed_low": 0.125
+      },
+      {
+        "category": "Rope & strings",
+        "side": "unknown",
+        "n": 13,
+        "flagged": 0.15384615384615385,
+        "boxed_app": 0.0,
+        "boxed_low": 0.07692307692307693
+      },
+      {
+        "category": "Shoe",
+        "side": "unknown",
+        "n": 5,
+        "flagged": 0.2,
+        "boxed_app": 0.0,
+        "boxed_low": 0.0
+      },
+      {
+        "category": "Plastic drink bottle",
+        "side": "known",
+        "n": 158,
+        "flagged": 0.2088607594936709,
+        "boxed_app": 0.012658227848101266,
+        "boxed_low": 0.04430379746835443
+      },
+      {
+        "category": "Drink can",
+        "side": "known",
+        "n": 128,
+        "flagged": 0.171875,
+        "boxed_app": 0.0234375,
+        "boxed_low": 0.046875
+      },
+      {
+        "category": "Plastic Film",
+        "side": "known",
+        "n": 146,
+        "flagged": 0.14383561643835616,
+        "boxed_app": 0.0273972602739726,
+        "boxed_low": 0.04794520547945205
+      },
+      {
+        "category": "Drink carton",
+        "side": "known",
+        "n": 26,
+        "flagged": 0.19230769230769232,
+        "boxed_app": 0.038461538461538464,
+        "boxed_low": 0.038461538461538464
+      },
+      {
+        "category": "Corrugated carton",
+        "side": "known",
+        "n": 23,
+        "flagged": 0.08695652173913043,
+        "boxed_app": 0.043478260869565216,
+        "boxed_low": 0.08695652173913043
+      }
+    ]
+  },
+  "speed": {
+    "frames": 95,
+    "ms_median": 26.399900001706555,
+    "ms_p95": 71.84708000277169,
+    "objects_per_frame_median": 11.0,
+    "device": "cuda"
+  },
+  "minutes": 11.5,
+  "reading": [
+    "- In-domain, the left-out classes are told apart from the known ones with a mean test AUROC of 0.679 by `knn` and 0.641 by low confidence (`msp`): low confidence alone is the weaker unknown detector here.",
+    "- On TACO the chosen score separates SortWaste from TACO unknowns at 0.809, but SortWaste from TACO objects of KNOWN classes at 0.765: most of (a) is the change of background, not the new object.",
+    "- With the background held fixed, (b) TACO known against TACO unknown is 0.608 - the check also responds to the object itself."
+  ]
+}

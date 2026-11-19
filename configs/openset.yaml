@@ -1,0 +1,58 @@
+# Stage "openset" (tools/run_openset.py): an unknown-object check for the detector's boxes.
+# Every rule here was fixed on 2026-11-18, before the stage was run.
+#
+# The detector knows the 8 SortWaste classes and has to put every box into one of them. The check cuts each box
+# out as the stage "prepare" cut the training crops, passes it through the crop classifier selected by "classify"
+# (GoogLeNet), and scores how unlike the training crops it is. Above a threshold the object is flagged
+# "unknown - inspect". Flag only: the purity and the alert rule are unchanged (the student's decision, 2026-11-18).
+
+classifier_group: googlenet_imagenet
+
+# Unknown scores compared; higher = more unknown. Low confidence alone (msp) is the baseline the brief distrusts.
+#   msp          - max softmax probability
+#   energy       - logsumexp of the logits, negated
+#   mahalanobis  min over classes of the Mahalanobis distance of the 1,024 penultimate features (class means and
+#                one shared covariance from the training crops; ridge of 1e-6 x mean variance on the diagonal)
+#   knn          distance of the L2-normalised features to the k-th nearest training crop
+scores: [msp, energy, mahalanobis, knn]
+knn_k: 10                     # fixed, not tuned: one training object has about 4 crops, so k = 10 spans several objects
+ridge: 1.0e-6
+
+# (d) In-domain held-out classes: GoogLeNet trained 8 times, each time without one SortWaste class, with the
+# settings of the selected run. The left-out class's crops are the unknowns of that run.
+leave_one_out:
+  epochs: 30                  # as the selected run (googlenet_imagenet_lr0.03)
+  smoke_epochs: 1
+  smoke_classes: 2
+
+# Which score the application uses: the best mean VALIDATION AUROC over the 8 leave-one-out runs (left-out class's
+# val crops against the val crops of the other 7). TACO and every test split are scored afterwards and take no
+# part in this choice.
+selection:
+  split: val
+  # threshold of the application: this share of the KNOWN validation crops is rejected (false rejection rate)
+  false_rejection: 0.05
+
+# TACO (outdoor litter photos, not a conveyor belt): test data only. Category names as in TACO's annotations.json.
+taco:
+  root: ../TACO/TACO/data
+  # not one of the 8 SortWaste classes: the unknowns
+  unknown: [Cigarette, Glass bottle, Glass jar, Styrofoam piece, Foam food container, Food waste, Rope & strings, Shoe]
+  # the same material as a SortWaste class: the control that has TACO's background but a known object
+  known:
+    Plastic drink bottle: pet
+    Drink can: metal
+    Plastic Film: mixed_plastic_soft
+    Drink carton: ecal
+    Corrugated carton: cardboard
+  min_box_side: 16            # pixels in the full photo; smaller boxes give no usable crop
+  smoke_images: 60
+
+# Does the detector put a box on the TACO objects at all? A box of any class with IoU >= 0.5, at the application's
+# score threshold and at a lower one.
+coverage:
+  iou: 0.5
+  low_threshold: 0.3
+
+bootstrap: 1000               # resamples of whole objects (SortWaste) or whole photos (TACO) for the 95% intervals
+seed_offset: 1118

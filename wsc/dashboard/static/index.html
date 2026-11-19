@@ -43,6 +43,7 @@
       <button class="nav-item" data-page="alerts"><svg><use href="#i-alert"/></svg><span>Alerts</span><span class="nav-badge" id="nav-alerts" hidden></span></button>
       <button class="nav-item" data-page="analytics"><svg><use href="#i-chart"/></svg><span>Analytics</span></button>
       <button class="nav-item" data-page="xai"><svg><use href="#i-eye"/></svg><span>Explainable AI</span></button>
+      <button class="nav-item" data-page="review"><svg><use href="#i-box"/></svg><span>Review</span><span class="nav-badge" id="nav-review" hidden></span></button>
       <button class="nav-item" data-page="reports"><svg><use href="#i-file"/></svg><span>Reports</span></button>
       <button class="nav-item" data-page="models"><svg><use href="#i-layers"/></svg><span>Model metrics</span></button>
     </nav>
@@ -101,6 +102,14 @@
           <div class="materials" id="materials"></div>
         </article>
       </div>
+
+      <article class="card" id="card-impact">
+        <header class="card-head"><div><h2>Sustainability impact (estimate)</h2><p class="card-sub">Target-stream objects counted &times; an assumed mass per item &times; the EPA WARM v15 saving of recycling over landfill. The camera does not weigh anything.</p></div>
+          <button class="icon-btn" data-table="impact" title="Show the assumptions per class"><svg><use href="#i-table"/></svg></button></header>
+        <div class="impact" id="impact"></div>
+        <div class="table-view" id="table-impact" hidden></div>
+        <p class="note" id="impact-note"></p>
+      </article>
     </section>
 
     <!-- ============================== Live monitor ============================== -->
@@ -156,6 +165,7 @@
         <button class="chip active" data-kind="all">All</button>
         <button class="chip" data-kind="contamination">Contamination alerts</button>
         <button class="chip" data-kind="forecast">Forecast warnings</button>
+        <button class="chip" data-kind="unknown">Unknown objects</button>
         <button class="chip" data-kind="info">Run notes</button>
       </div>
       <article class="card">
@@ -227,6 +237,16 @@
         </div>
         <p class="note" id="xai-foot"></p>
       </div>
+    </section>
+
+    <!-- ============================== Review (active learning) ============================== -->
+    <section class="page" id="page-review" hidden>
+      <article class="card">
+        <header class="card-head"><div><h2>Uncertain detections</h2><p class="card-sub" id="review-sub">Detections scored below the counting threshold, saved during runs for an operator to label</p></div>
+          <button class="btn" id="review-refresh">Refresh</button></header>
+        <div class="review-grid" id="review-grid"></div>
+        <p class="note" id="review-note"></p>
+      </article>
     </section>
 
     <!-- ============================== Reports ============================== -->

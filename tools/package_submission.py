@@ -36,7 +36,9 @@ EXTRA = ["demo/sortwaste_test_scene.mp4", "gui/WasteSortingGUI.exe"]
 REQUIRED = ["models/detect/selected.json", "models/qc/selected.json", "models/lstm_det/selected.json",
             "run.bat", "train.bat", "test.bat", "dashboard.bat", "docs/REPORT.md", "reports/dashboard.html",
             # the live dashboard's explanations without the prepared data (git-ignored, packed from models/)
-            "models/explain/selected.json", "models/explain/case_bank.npz"]
+            "models/explain/selected.json", "models/explain/case_bank.npz",
+            # the unknown-object check: with selected.json and no statistics the application would not start
+            "models/openset/selected.json", "models/openset/stats.npz"]
 # never packed, even if Git tracks a match (it does not today)
 EXCLUDE = ["data/processed/*", "data/processed_smoke/*", "outputs/*", "dist/*", "models/*_smoke/*",
            # the ImageNet starting weights only: the tracked class list next to them goes in, or an unpacked copy

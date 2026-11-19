@@ -326,6 +326,10 @@ flowchart LR
   DET --> ROB["robustness"]
   CLS --> ROB
   CLS --> XAI["explain: Grad-CAM,<br/>deletion test, case bank"]
+  CLS --> OS["openset: unknown-object check,<br/>leave one class out, TACO"]
+  TACO[("TACO, read-only<br/>(test only)")] --> OS
+  CLS --> AL["active: review queue simulated<br/>on val, fine-tuning A/B/C"]
+  DET --> AL
   CLS --> MOD[("models/")]
   DET --> MOD
   SEG --> MOD
@@ -333,6 +337,7 @@ flowchart LR
   VAE --> MOD
   QC --> MOD
   XAI --> MOD
+  OS --> MOD
   NP --> REP[("reports/ one folder per stage:<br/>report, results.json, figures")]
   CLS --> REP
   DET --> REP
@@ -343,6 +348,8 @@ flowchart LR
   EVAL --> REP
   ROB --> REP
   XAI --> REP
+  OS --> REP
+  AL --> REP
   REP --> DASH["dashboard<br/>reports/dashboard.html"]
   REP --> TEST["test.bat: artifact tests"]
 ```
@@ -357,8 +364,14 @@ flowchart LR
   TRK --> MON["StreamMonitor: count purity of<br/>the last 25 frames, alert rule"]
   TRK --> FC["Forecaster: LSTM,<br/>models/lstm_det"]
   FC --> MON
+  TRK --> UNK["UnknownCheck: crop, GoogLeNet features,<br/>score vs threshold (models/openset)"]
+  UNK --> OUT
   MON --> OUT["window (Tkinter), annotated MP4,<br/>frames.csv, detections.csv, summary.json"]
 ```
+
+The unknown-object check (stage `openset`, O-01) is **flag only**: it adds the white `UNKNOWN - inspect`
+box and a count, and changes neither the counts nor the purity nor the alerts (the student's decision of
+2026-11-18). Without `models/openset/selected.json` it is off.
 
 The live dashboard (`dashboard.bat`, `wsc/dashboard/`) runs the same chain in a worker thread and
 serves what it measures to a page in the browser (or in the GUI's second window):
@@ -375,7 +388,14 @@ flowchart LR
   SAVE --> SRV
   PDF --> SRV
   GC --> SRV
-  SRV --> PAGE["page (static/): overview, live,<br/>alerts, analytics, explainable AI,<br/>reports, model metrics"]
+  CHAIN --> RQ["ReviewQueue: detections scored 0.3 to<br/>the threshold (wsc.quality_control.review)"]
+  RQ --> QF[("outputs/review/queue")]
+  QF --> SRV
+  SRV --> VER[("data/verified: operator labels,<br/>labels.csv (git-ignored)")]
+  VER --> ACT["train.bat active: fine-tuning<br/>with the operator's crops"]
+  SES --> IMP["impact estimate: counts x assumed<br/>mass x EPA WARM (configs/impact.yaml)"]
+  IMP --> SRV
+  SRV --> PAGE["page (static/): overview, live,<br/>alerts, analytics, explainable AI,<br/>review, reports, model metrics"]
 ```
 
 ### Packages and what they import
@@ -508,7 +528,7 @@ WasteSortingController/
 |---|---|
 | `setup.bat` | Environment check: Python, packages, GPU, datasets, disk space. `setup.bat install` installs the pinned packages first. Safe to rerun. |
 | `test.bat` | Runs every unit test and artifact test. Artifact tests of a stage are skipped, with a message, until the stage has run. |
-| `train.bat` | Runs the 14 pipeline stages in order: `audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `dashboard`. No argument: every stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes). Optional stages, run only when named: `smoke` (every stage on a small subset, about 15 minutes) and `probe` (GPU feasibility, 25 minutes). |
+| `train.bat` | Runs the 16 pipeline stages in order: `audit`, `prepare`, `fundamentals`, `learning`, `classify`, `detect`, `segment`, `lstm`, `qc`, `vae`, `evaluate`, `robustness`, `explain`, `openset`, `active`, `dashboard`. No argument: every stage not yet finished. `train.bat STAGE` runs one; `--force` repeats finished stages; `status` lists them. Each finished stage leaves a marker in `reports/.stages/`, so an interrupted run resumes where it stopped, and it halts at the first failure (including crashes, which return negative exit codes). Optional stages, run only when named: `smoke` (every stage on a small subset, about 15 minutes) and `probe` (GPU feasibility, 25 minutes). |
 | `run.bat` | Starts the application: a menu, or the modes `demo`, `video`, `image`, `camera` directly (`docs/USER_GUIDE.md`). |
 | `package.bat` | Builds the submission zip (`dist/`): every tracked file, the Git history, every trained weight file, the demo video and the built GUI, with a manifest; refuses to run with uncommitted changes. |
 | `gui.bat` | Starts the graphical front end (`gui/`, a Tauri app); builds it first with `cargo` if it is missing. It runs the same Python application as `run.bat` and shows its results. |
@@ -582,6 +602,13 @@ Three things with the same name are kept apart in every output:
 contract is written on, cannot be measured from these datasets and is never reported.
 The system reports the apparent material of an object. It does not decide recyclability, which also
 depends on contamination, local rules and markets.
+
+The **sustainability impact** on the live dashboard (added 2026-11-18, REPORT 7.4) follows the same rule:
+it is a low-high range from objects counted x an assumed mass per item x a published saving per tonne
+(`configs/impact.yaml`), labelled as an estimate everywhere it appears, never a measured mass.
+
+An object flagged **unknown, inspect** (stage `openset`) is a prompt for the operator and nothing else: it
+stays in the counts and the purity, under the detector's class.
 
 There are no human-labelled contamination events in either dataset. The contamination module is
 therefore rule-based, and it is evaluated as (a) detection precision and recall restricted to

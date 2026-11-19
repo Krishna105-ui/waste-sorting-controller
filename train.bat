@@ -27,7 +27,7 @@ if %ERRORLEVEL% neq 0 exit /b 1
 if not exist "reports\.stages" mkdir "reports\.stages"
 
 rem Pipeline stages, in execution order. "train.bat" runs these.
-set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness explain dashboard"
+set "STAGES=audit prepare fundamentals learning classify detect segment lstm qc vae evaluate robustness explain openset active dashboard"
 rem Stages that run only when named, e.g. "train.bat probe".
 set "OPTIONAL_STAGES=smoke probe"
 
@@ -190,6 +190,16 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_explain.py"
 exit /b %ERRORLEVEL%
 
+:stage_openset
+rem GPU: unknown-object check, 8 leave-one-class-out GoogLeNet runs, TACO evaluation -^> reports\openset\, models\openset\ 
+%WSC_PYTHON% "tools\run_openset.py"
+exit /b %ERRORLEVEL%
+
+:stage_active
+rem GPU: active learning, review queue simulated from the annotations, fine-tuning before/after -^> reports\active\ 
+%WSC_PYTHON% "tools\run_active.py"
+exit /b %ERRORLEVEL%
+
 :stage_dashboard
 rem one page with the headline numbers of every stage, from their stored results -^> reports\dashboard.html
 %WSC_PYTHON% "tools\build_dashboard.py"
@@ -241,6 +251,10 @@ if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\plot_explain.py" --smoke
 if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\run_openset.py" --smoke
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
+%WSC_PYTHON% "tools\run_active.py" --smoke
+if %ERRORLEVEL% neq 0 exit /b %ERRORLEVEL%
 %WSC_PYTHON% "tools\build_dashboard.py" --smoke
 exit /b %ERRORLEVEL%
 
@@ -271,6 +285,10 @@ echo     evaluate       the whole chain on the test scenes: speed, counting, ~15
 echo     robustness     GPU: corruptions, another plant, error analysis, ~10 min -^> reports\robustness\
 echo     explain        GPU: Grad-CAM for the crop classifiers, deletion test, case bank for the
 echo                    live dashboard, ~9 min -^> reports\explain\, models\explain\
+echo     openset        GPU: unknown-object check; 8 GoogLeNet runs leaving one class out, TACO as
+echo                    unknowns, ~100 min -^> reports\openset\, models\openset\ 
+echo     active         GPU: active learning, uncertain detections relabelled, fine-tuning before/after,
+echo                    ~20 min -^> reports\active\ 
 echo     dashboard      one page with the headline numbers of every stage, seconds -^> reports\dashboard.html
 echo     (all training stages are resumable: an interrupted run continues from its last epoch)
 echo.

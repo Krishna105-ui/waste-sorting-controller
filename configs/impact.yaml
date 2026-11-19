@@ -1,0 +1,50 @@
+# Sustainability and operational impact: an ESTIMATE, never a measurement (wsc/quality_control/impact.py).
+#
+#   estimate = objects counted per class (the tracker, each object once)
+#            x an ASSUMED mass per item (a range per class, below)
+#            x a published saving per tonne recycled instead of landfilled (a range of WARM materials per class)
+#
+# The camera counts objects. It does not weigh them, so every mass here is an assumption, and every output is a
+# low-high range: low = lowest mass x smallest saving, high = highest mass x largest saving. This keeps
+# docs/DESIGN.md section 7 true: mass purity is never reported.
+#
+# Only objects of the target stream count as recovered. Each recovered object is assumed to be recycled instead of
+# landfilled, so "avoided disposal" is the same mass as "recovered material".
+
+source: >-
+  US EPA, Documentation for Greenhouse Gas Emission and Energy Factors Used in the Waste Reduction Model (WARM),
+  Management Practices Chapters, WARM Version 15, November 2020. Exhibit 2-2 (recycling, MTCO2E per short ton),
+  Exhibit 6-18 (landfilling, national average, MTCO2E per short ton), Exhibit 7-7 (recycling energy, million Btu
+  per short ton), Exhibit 7-11 (landfilling energy, million Btu per short ton).
+limits: >-
+  WARM describes United States conditions (electricity mix, landfills, transport); SortWaste was filmed in a
+  Portuguese plant, where the factors differ. WARM has no recycling factor for LDPE/LLDPE film or for liquid-food
+  cartons: those classes use a proxy range that starts at zero. The detector misses objects (test: 713 of 839
+  counted, metal 1 of 16), so the counts behind the estimate are low.
+
+# Factors as printed in WARM v15 (negative = emissions or energy avoided). Units: per SHORT ton (907.18474 kg).
+# The saving of recycling over landfilling is landfill - recycling.
+materials:
+  aluminum_cans:         {recycle_co2e: -9.13, landfill_co2e: 0.02, recycle_mmbtu: -152.76, landfill_mmbtu: 0.27}
+  steel_cans:            {recycle_co2e: -1.83, landfill_co2e: 0.02, recycle_mmbtu: -19.97,  landfill_mmbtu: 0.27}
+  pet:                   {recycle_co2e: -1.04, landfill_co2e: 0.02, recycle_mmbtu: -28.59,  landfill_mmbtu: 0.27}
+  hdpe:                  {recycle_co2e: -0.76, landfill_co2e: 0.02, recycle_mmbtu: -44.78,  landfill_mmbtu: 0.27}
+  pp:                    {recycle_co2e: -0.79, landfill_co2e: 0.02, recycle_mmbtu: -44.50,  landfill_mmbtu: 0.27}
+  mixed_plastics:        {recycle_co2e: -0.93, landfill_co2e: 0.02, recycle_mmbtu: -35.00,  landfill_mmbtu: 0.27}
+  corrugated_containers: {recycle_co2e: -3.14, landfill_co2e: 0.18, recycle_mmbtu: -15.10,  landfill_mmbtu: -0.21}
+  mixed_paper_general:   {recycle_co2e: -3.55, landfill_co2e: 0.07, recycle_mmbtu: -20.56,  landfill_mmbtu: -0.17}
+  # lower end of a proxy range: no published WARM recycling factor, so no saving is claimed
+  no_factor:             {recycle_co2e: 0.0,   landfill_co2e: 0.0,  recycle_mmbtu: 0.0,     landfill_mmbtu: 0.0}
+
+# Per SortWaste class: assumed mass of one empty item in grams [low, high], and the WARM materials whose savings
+# span the range. The masses are this project's assumptions for typical household packaging, not measurements and
+# not from a published table.
+classes:
+  pet:                 {mass_g: [10, 40],  materials: [pet],                    note: "PET drink bottles, 0.33 to 2 L"}
+  pet_oleo:            {mass_g: [20, 80],  materials: [pet],                    note: "PET edible-oil bottles, 1 to 5 L"}
+  pead:                {mass_g: [20, 100], materials: [hdpe],                   note: "HDPE bottles and jugs"}
+  mixed_plastic_rigid: {mass_g: [5, 50],   materials: [pp, mixed_plastics],     note: "trays, tubs, caps; WARM PP to mixed plastics"}
+  mixed_plastic_soft:  {mass_g: [2, 30],   materials: [no_factor, mixed_plastics], note: "bags and film; WARM has no LDPE/LLDPE recycling factor, so 0 to mixed plastics"}
+  ecal:                {mass_g: [10, 40],  materials: [no_factor, mixed_paper_general], note: "liquid-food cartons, 0.2 to 1.5 L; not in WARM, so 0 to mixed paper"}
+  cardboard:           {mass_g: [20, 300], materials: [corrugated_containers],  note: "boxes and pieces"}
+  metal:               {mass_g: [10, 60],  materials: [steel_cans, aluminum_cans], note: "aluminium drink cans to steel food tins"}

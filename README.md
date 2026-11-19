@@ -50,12 +50,16 @@ train.bat evaluate      :: the whole chain on the test scenes: speed, counting -
 train.bat robustness    :: GPU: corruptions, another plant, error analysis -> reports\robustness\            (about 5 minutes)
 train.bat explain       :: GPU: Grad-CAM for the crop classifiers, deletion test, case bank
                         ::                                             -> reports\explain\, models\explain\   (about 9 minutes)
+train.bat openset       :: GPU: unknown-object check; 8 classifiers each without one class, TACO as unknowns
+                        ::                                             -> reports\openset\, models\openset\   (about 100 minutes)
+train.bat active        :: GPU: active learning; uncertain detections relabelled, fine-tuning before/after
+                        ::                                             -> reports\active\   (about 20 minutes)
 train.bat dashboard     :: one page with the headline numbers of every stage -> reports\dashboard.html (seconds)
 train.bat smoke         :: optional: every stage on a small subset     -> *_smoke folders                     (about 15 minutes)
 train.bat probe         :: optional: GPU memory / speed feasibility    -> reports\hardware\                   (about 25 minutes)
 
 package.bat             :: the submission zip -> dist\ (repository, history, all trained weights, demo video, GUI)
-test.bat                :: all unit tests (325; the checks of a stage's results are skipped until it has run)
+test.bat                :: all unit tests (366; the checks of a stage's results are skipped until it has run)
 ```
 
 Every training stage is resumable: an interrupted run continues from its last epoch, and finished
@@ -72,8 +76,11 @@ marked image with the objects per material and the purity appears in the window.
 runs the chain on the demo scene, a video, a folder of frames, the webcam or one image and shows, as
 they are measured, the objects counted, the purity and sorting efficiency, the processing speed,
 contamination alerts and LSTM forecast warnings, the run over time and every saved run, Grad-CAM
-explanations of the crop classifiers, and exports (PDF report, CSV files, annotated video). It
-listens on 127.0.0.1 only.
+explanations of the crop classifiers, and exports (PDF report, CSV files, annotated video). Added on
+2026-11-18: a **sustainability impact estimate** (ranges from assumed item masses and EPA WARM factors,
+never a measured mass), objects flagged **UNKNOWN - inspect** by the unknown-object check, and a
+**Review** page where an operator labels the detections the detector was unsure of. It listens on
+127.0.0.1 only.
 
 From the command prompt:
 
@@ -97,7 +104,7 @@ options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 | [`reports/dashboard.html`](reports/dashboard.html) | **Metric dashboard**: the acceptance targets with their status and the headline numbers of every stage, in one page (open it in a browser) |
 | [`docs/REPORT.md`](docs/REPORT.md) | **The technical report**: summary, acceptance tests with measured values, every model and experiment, evaluation, robustness, responsible use, go / no-go recommendation |
 | [`docs/CONTRIBUTION.md`](docs/CONTRIBUTION.md) | Individual contribution record, with the declaration of AI assistance |
-| [`docs/PRESENTATION.md`](docs/PRESENTATION.md) | Content of the final presentation: 16 slides with figures and speaker notes |
+| [`docs/PRESENTATION.md`](docs/PRESENTATION.md) | Content of the final presentation: 17 slides with figures and speaker notes |
 | [`demo/DEMO_PLAN.md`](demo/DEMO_PLAN.md) | Plan and shot list for the demonstration video |
 | [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md) | Model card of the deployed detector and forecaster, with the other trained models |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Installing, running, reading the window and the output files, training again, troubleshooting |
@@ -116,6 +123,8 @@ options and the output files: [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 | [`reports/benchmarks/BENCHMARK_REPORT.md`](reports/benchmarks/BENCHMARK_REPORT.md) | Generated report of the whole chain: speed, memory, counting, forecaster |
 | [`reports/robustness/ROBUSTNESS_REPORT.md`](reports/robustness/ROBUSTNESS_REPORT.md) | Generated report of the corruption tests, the cross-plant test and the error analysis |
 | [`reports/explain/EXPLAIN_REPORT.md`](reports/explain/EXPLAIN_REPORT.md) | Generated report of the Grad-CAM stage: method, the deletion and keep tests against a random region, examples and confident errors with their heatmaps |
+| [`reports/openset/OPENSET_REPORT.md`](reports/openset/OPENSET_REPORT.md) | Generated report of the unknown-object check: four scores on held-out SortWaste classes, the TACO test with its background control, false rejections, cost |
+| [`reports/active/ACTIVE_REPORT.md`](reports/active/ACTIVE_REPORT.md) | Generated report of the active-learning experiment: the review queue on the validation scenes (operator simulated by the annotations), fine-tuning with uncertain against random crops |
 | [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md) | Every experiment in the order it was run, with what was decided from it |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Eight-week plan with weekly exit checks |
 | [`REQUIREMENTS_TRACEABILITY.md`](REQUIREMENTS_TRACEABILITY.md) | Every university requirement mapped to code, test, evidence and status |

@@ -17,6 +17,8 @@ is simulated. Definitions, the same on the page, in the CSV files and in the PDF
   contamination alert  the application's rule: contaminant share of the window above `alert_share`
   forecast warning     the LSTM's forecast of the next 2 s puts the purity below the alert line while no
                        alert is on yet. Warnings less than one forecast horizon apart are one warning.
+  unknown, inspect     tracks the unknown-object check flags (stage "openset"): mean score of the track's crops above
+                       the threshold. Flag only: they stay in the counts and the purity.
 
 The statistics are plain functions of a table of per-frame columns, so a running session and a run read
 back from its folder (also one made by run.bat) are summarised by the same code.
@@ -36,6 +38,7 @@ import numpy as np
 import yaml
 
 from ..core import REPO, read_json, to_jsonable
+from ..quality_control import impact
 from ..quality_control.purity import stream_class_ids
 
 OUTPUTS = REPO / "outputs"
@@ -146,7 +149,8 @@ def kpi(tb):
     out = {"frames": n, "stream_seconds": tb["t"][-1] if n else 0.0, "objects_counted": 0, "contaminants_counted": 0,
            "objects_in_frame": 0, "purity": None, "purity_mean": None, "forecast_purity": None, "efficiency": None,
            "fps_processing": None, "chain_ms_median": None, "alert": False, "frames_in_alert": 0, "alert_time_share": None,
-           "alerts_raised": 0, "forecast_warnings": 0, "throughput_per_minute": None, "window_frames_filled": min(n, tb["window"])}
+           "alerts_raised": 0, "forecast_warnings": 0, "throughput_per_minute": None, "window_frames_filled": min(n, tb["window"]),
+           "unknown_flagged": int(tb["unknown"][-1]) if n and tb.get("unknown") else 0}
     if not n:
         return out
     purity = nan_array(tb["purity"])
@@ -236,9 +240,18 @@ def throughput(tb, max_bars=MAX_BARS):
 
 
 def class_rows(tb):
-    total = sum(m["counted"] for m in materials(tb))
+    mats = materials(tb)
+    total = sum(m["counted"] for m in mats)
+    est = impact_of(tb)["classes"]
     return [{"class": m["class"], "in_target_stream": "yes" if m["target"] else "no", "objects_counted": m["counted"],
-             "share_of_counted": round(m["counted"] / total, 4) if total else ""} for m in materials(tb)]
+             "share_of_counted": round(m["counted"] / total, 4) if total else "", **impact.csv_columns(e)}
+            for m, e in zip(mats, est)]
+
+
+def impact_of(tb):
+    """The impact estimate of the objects counted so far (wsc/quality_control/impact.py)."""
+    n = len(tb["frame"])
+    return impact.estimate(final_counts(tb), tb["class_names"], tb["target_ids"], tb["t"][-1] if n else None)
 
 
 def event_rows(tb):
@@ -263,7 +276,7 @@ def event_rows(tb):
 
 EVENT_FIELDS = ["kind", "frame", "t_seconds", "clock", "frames", "frame_end", "purity_at_start", "purity_worst",
                 "forecast_purity", "followed_by_alert", "main_contaminants_in_window"]
-CLASS_FIELDS = ["class", "in_target_stream", "objects_counted", "share_of_counted"]
+CLASS_FIELDS = ["class", "in_target_stream", "objects_counted", "share_of_counted"] + impact.CSV_FIELDS
 
 
 def csv_text(rows, fields):
@@ -291,7 +304,7 @@ class SessionStats:
         self.ended, self.state, self.busy_seconds = None, "running", 0.0
         self.lock = threading.Lock()
         self.cols = {k: [] for k in ("frame", "t", "wall", "objects", "purity", "window_full", "alert", "forecast",
-                                     "forecast_p", "chain_ms")}
+                                     "forecast_p", "chain_ms", "unknown")}
         self.counts, self.unique = [], []
         self.notes = [{"kind": "info", "severity": "info", "frame": 0, "t": 0.0, "clock": clock(self.started),
                        "text": f"Run started: {source or mode}"}]
@@ -315,6 +328,10 @@ class SessionStats:
             c["forecast"].append(none_if_nan(result.get("forecast_purity")))
             c["forecast_p"].append(none_if_nan(result.get("forecast_alert_probability")))
             c["chain_ms"].append(float(chain_ms))
+            c["unknown"].append(int(result.get("unknown_flagged", 0)))
+            for track in result.get("unknown_new", []):
+                self.notes.append({"kind": "unknown", "severity": "warning", "frame": k, "t": c["t"][-1],
+                                   "clock": clock(c["wall"][-1]), "text": f"Unknown object #{int(track)}: flagged for inspection"})
             self.counts.append(np.bincount(np.asarray(result["classes"], dtype=np.int64), minlength=n)[:n])
             self.unique.append(np.asarray(unique_counts, dtype=np.int64).copy())
             self.busy_seconds += (chain_ms if busy_ms is None else busy_ms) / 1000.0
@@ -349,7 +366,7 @@ class SessionStats:
         k["wall_seconds"] = wall
         k["fps_stream"] = len(tb["frame"]) / wall if wall > 0 and len(tb["frame"]) else None
         return {"kpi": k, "materials": materials(tb), "events": events(tb), "series": series(tb),
-                "throughput": throughput(tb)}
+                "throughput": throughput(tb), "impact": impact_of(tb)}
 
     def summary(self, tb=None):
         """The run in one record. The first keys are those of the application's own summary.json."""
@@ -363,7 +380,7 @@ class SessionStats:
             "detector": self.facts.get("detector"), "score_threshold": self.facts.get("score_threshold"),
             "target_stream": self.target, "unique_objects_per_class": dict(zip(self.class_names, unique.tolist())),
             "unique_objects": int(unique.sum()), "unique_object_purity": k["efficiency"],
-            "mean_window_purity": k["purity_mean"], "frames_in_alert": k["frames_in_alert"],
+            "mean_window_purity": k["purity_mean"], "frames_in_alert": k["frames_in_alert"], "unknown_flagged": k["unknown_flagged"],
             "note": "count purity from detections: an image-based proxy, not the mass purity of the stream",
             # the dashboard's own
             "made_by": "dashboard", "mode": self.mode, "source": self.source, "state": self.state,
@@ -394,6 +411,7 @@ class SessionStats:
                         "chain_ms": round(tb["chain_ms"][i], 3)})
             row.update({f"unique_{n}": int(v) for n, v in zip(names, tb["unique"][i])})
             row["unique_objects"] = int(tb["unique"][i].sum())
+            row["unknown_flagged"] = int(tb["unknown"][i]) if tb.get("unknown") else 0
             rows.append(row)
         return rows
 
@@ -449,6 +467,7 @@ def load_saved(out_dir):
         "forecast": [_number(r.get("forecast_purity")) for r in rows],
         "forecast_p": [_number(r.get("forecast_alert_probability")) for r in rows],
         "chain_ms": [float(r["chain_ms"]) for r in rows] if "chain_ms" in header else None,
+        "unknown": [int(float(r["unknown_flagged"])) for r in rows] if "unknown_flagged" in header else None,
         "counts": np.array([[int(float(r[f"count_{n}"])) for n in names] for r in rows], dtype=np.int64).reshape(-1, len(names)),
         "unique": (np.array([[int(float(r[f"unique_{n}"])) for n in names] for r in rows], dtype=np.int64).reshape(-1, len(names))
                    if has_unique else None),
@@ -519,7 +538,7 @@ def run_dir(run_id, outputs=None):
 # --------------------------------------------------------------------------- #
 # The worker: the application chain on a stream, in its own thread
 # --------------------------------------------------------------------------- #
-def make_pipeline(target=None, cpu=False, precision="fp16"):
+def make_pipeline(target=None, cpu=False, precision="fp16", review=True):
     import torch
 
     from ..app.pipeline import Pipeline
@@ -527,12 +546,13 @@ def make_pipeline(target=None, cpu=False, precision="fp16"):
     if not (detect_dir / "selected.json").exists():
         raise RuntimeError("no trained detector (models/detect/selected.json): run 'train.bat detect' first")
     device = torch.device("cuda" if torch.cuda.is_available() and not cpu else "cpu")
-    return Pipeline(device, detect_dir, precision=precision, target=target)
+    from ..quality_control.review import settings
+    return Pipeline(device, detect_dir, precision=precision, target=target, review_low=settings()["low"] if review else None)
 
 
 def pipeline_facts(pipe):
     from ..quality_control.tracker import motion_text
-    return {"detector": pipe.detector.run, "score_threshold": float(pipe.detector.score_threshold),
+    return {"detector": pipe.detector.run, "score_threshold": pipe.count_threshold,
             "device": str(pipe.detector.device), "tracker": f"motion {motion_text(pipe.tracker.motion)}",
             "forecaster": bool(pipe.forecaster), "precision": "fp16" if pipe.detector.amp else "fp32"}
 
@@ -630,6 +650,10 @@ class LiveSession:
             self.stats = SessionStats(pipe.class_names, monitor.target, monitor.target_ids, monitor.window, monitor.alert_share,
                                       fps, self.mode, name, pipe.forecaster.horizon if pipe.forecaster else 0, self.facts)
             self.state = "running"
+            queue = None
+            if getattr(pipe, "review_low", None) is not None:
+                from ..quality_control.review import ReviewQueue
+                queue = ReviewQueue(self.path or name, self.out_dir.name, pipe.class_names)
             paced = self.mode != "camera" and self.speed > 0
             preview, preview_objects = None, -1
             t_start = time.perf_counter()
@@ -649,6 +673,8 @@ class LiveSession:
                 if result["objects"] > preview_objects:
                     preview, preview_objects = img, result["objects"]
                 self._publish(img)
+                if queue is not None:
+                    queue.add(frame, k, *result["uncertain"])
                 self.last = {"frame": frame, "result": result, "index": k}
                 stream_t = (time.perf_counter() - t_start) if self.mode == "camera" else None
                 self.stats.add(result, unique, chain_ms, stream_t, 1000.0 * (time.perf_counter() - t0))

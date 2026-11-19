@@ -8,8 +8,9 @@ page open in the same browser cannot start runs or read the data.
     GET  /api/state             the run, as numbers         GET  /api/frame     the newest annotated frame (waits for it)
     GET  /api/history           saved runs                  GET  /api/export    CSV, PDF, video of a run
     GET  /api/xai/cases|thumb|explain|live|live_explain     the "Explainable AI" page
+    GET  /api/review, /api/review/crop                      the review queue (active learning)
     GET  /reports/...           the stage reports (read only)
-    POST /api/start|stop|image|pick|open|shutdown
+    POST /api/start|stop|image|pick|open|shutdown|review/label
 """
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ import cv2
 import numpy as np
 
 from ..core import REPO, read_json, to_jsonable
+from ..quality_control import review as RV
 from . import session as S
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -173,7 +175,7 @@ class App:
                   "contaminants": int(sum(counts[c] for c in range(len(names)) if c not in target)),
                   "materials": [{"class": names[c], "index": c, "target": c in target, "count": int(counts[c])}
                                 for c in range(len(names))],
-                  "threshold": float(pipe.detector.score_threshold), "token": int(time.time() * 1000)}
+                  "threshold": pipe.count_threshold, "token": int(time.time() * 1000)}
         self.image = {"record": record, "jpeg": jpeg.tobytes() if ok else None, "frame": frame, "result": r, "names": names}
         return record
 
@@ -224,13 +226,27 @@ class App:
                 counts = S.final_counts(tb)
                 total = int(counts.sum()) if counts is not None else 0
                 target = set(tb["target_ids"])
+                est = S.impact_of(tb)["classes"]
                 rows = [{"class": n, "in_target_stream": "yes" if c in target else "no",
                          "objects_counted": int(counts[c]) if counts is not None else "",
-                         "share_of_counted": round(int(counts[c]) / total, 4) if total else ""}
+                         "share_of_counted": round(int(counts[c]) / total, 4) if total else "",
+                         **S.impact.csv_columns(est[c])}
                         for c, n in enumerate(tb["class_names"])]
                 text = S.csv_text(rows, S.CLASS_FIELDS)
             return f"{name}_{kind}.csv", "text/csv", text.encode("utf-8")
         raise BadRequest("kind must be frames, classes, alerts, pdf, video or summary")
+
+    # ---- review queue (active learning) ----------------------------------- #
+    def review_state(self):
+        names = self.info()["class_names"]
+        counts = {}
+        for r in RV.verified_rows():
+            counts[r["label"]] = counts.get(r["label"], 0) + 1
+        return {"items": RV.pending(limit=120), "queued": RV.queue_size(), "verified": counts,
+                "labels": list(names) + list(RV.EXTRA_LABELS), "verified_folder": str(RV.VERIFIED)}
+
+    def review_label(self, body):
+        return RV.label(str(body.get("id", "")), str(body.get("label", "")), self.info()["class_names"])
 
     def open_folder(self, run_id):
         folder = self.run_folder(run_id) if run_id else self.outputs
@@ -367,6 +383,10 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/xai/explain":
                 return self._send(200, self.app.xai.explain_case(_int(q, "i", -1), q.get("model", [""])[0],
                                                                  q.get("stage", ["last"])[0], _int(q, "class")))
+            if route == "/api/review":
+                return self._send(200, self.app.review_state())
+            if route == "/api/review/crop":
+                return self._send(200, RV.crop_path(q.get("id", [""])[0]).read_bytes(), "image/png")
             if route == "/api/xai/live":
                 return self._send(200, self.app.live_objects())
             if route == "/api/xai/live_explain":
@@ -405,6 +425,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self.app.analyse_image(body))
             if route == "/api/pick":
                 return self._send(200, self.app.pick(body.get("kind")))
+            if route == "/api/review/label":
+                return self._send(200, self.app.review_label(body))
             if route == "/api/open":
                 return self._send(200, self.app.open_folder(body.get("run")))
             if route == "/api/shutdown":

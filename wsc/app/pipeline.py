@@ -13,6 +13,10 @@ chosen on validation by the stage "lstm".
 
 Frames of any size are shrunk to fit a 640x384 canvas (the training canvas), centred, grey bands;
 boxes are mapped back to the frame's own pixels.
+
+With the stage "openset" run (models/openset/selected.json): the unknown-object check. Each box is cut out as the
+training crops were, scored by the crop classifier, and a track whose mean score is above the threshold is drawn
+and counted as "unknown - inspect". Flag only: purity, alerts and counts do not change.
 """
 from __future__ import annotations
 
@@ -31,11 +35,13 @@ from ..data.detection import PAD_GREY
 from ..models.detection import RetinaNet, WasteYOLO, decode_retina, decode_yolo, retina_anchors
 from ..models.sequence import StreamForecaster
 from ..quality_control.filtering import select_detections
+from ..quality_control.openset import UnknownCheck
 from ..quality_control.purity import stream_class_ids
 from ..quality_control.tracker import IoUTracker
 
 CANVAS = (640, 384)                         # width, height
 PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+UNKNOWN_BGR = (255, 255, 255)               # flagged by the unknown-object check: white box, dark label
 
 
 def bgr(hex_colour):
@@ -175,7 +181,7 @@ def load_qc(detect_dir, detector_run, qc_dir=None):
 
 class Pipeline:
     def __init__(self, device, detect_dir=None, lstm_dir=None, precision="fp16", target=None, score_threshold=None,
-                 qc_dir=None):
+                 qc_dir=None, openset_dir=None, review_low=None):
         self.detector = Detector(device, detect_dir, precision, score_threshold)
         names = self.detector.class_names
         self.qc = None if score_threshold is not None else load_qc(detect_dir, self.detector.run, qc_dir)
@@ -186,6 +192,11 @@ class Pipeline:
                 lstm_dir = REPO / self.qc["forecaster_dir"]
         else:
             self.thresholds = np.full(len(names), self.detector.score_threshold)
+        # the review queue (configs/active.yaml) needs the detections below the thresholds too: decoding lower keeps
+        # every detection above them unchanged (the detector's NMS lets a box suppress only lower-scoring ones)
+        self.review_low = review_low
+        if review_low is not None:
+            self.detector.score_threshold = min(float(review_low), self.detector.score_threshold)
         trk = (self.qc or {}).get("tracker", {})
         self.agnostic_iou = trk.get("agnostic_iou")
         lstm_ok = Path(lstm_dir or REPO / "models" / "lstm", "selected.json").exists()
@@ -193,14 +204,25 @@ class Pipeline:
         self.tracker = IoUTracker(len(names), iou_match=trk.get("iou_match", 0.3), max_age=trk.get("max_age", 2),
                                   min_hits=trk.get("min_hits", 2), motion=trk.get("motion", False))
         self.monitor = StreamMonitor(names, target, self.forecaster)
+        openset_dir = Path(openset_dir or REPO / "models" / "openset")
+        self.unknown = UnknownCheck(device, openset_dir) if (openset_dir / "selected.json").exists() else None
+        self.min_hits = trk.get("min_hits", 2)
+        self.unknown_logged = set()
         self.class_names = names
         self.frame_index = -1
         self.timing = []
+
+    @property
+    def count_threshold(self):
+        """The lowest score a detection needs to count (the detector may decode lower for the review queue)."""
+        return float(self.thresholds.min())
 
     def process(self, frame_bgr):
         t0 = time.perf_counter()
         self.frame_index += 1
         boxes, scores, classes = self.detector(frame_bgr)
+        below = scores < self.thresholds[classes.astype(int)] if len(scores) else np.zeros(0, bool)
+        uncertain = (boxes[below], scores[below], classes[below])
         boxes, scores, classes = select_detections(boxes, scores, classes, self.thresholds, self.agnostic_iou)
         t1 = time.perf_counter()
         before = self.tracker.next_id
@@ -208,9 +230,21 @@ class Pipeline:
         new_classes = classes[ids >= before]
         state = self.monitor.update(classes, new_classes)
         t2 = time.perf_counter()
-        self.timing.append({"detector_ms": 1000 * (t1 - t0), "track_monitor_ms": 1000 * (t2 - t1)})
+        unknown, flagged_new = np.zeros(len(boxes), bool), []
+        if self.unknown is not None:
+            from ..dashboard.explain import object_crops
+            before_flagged = self.unknown.flagged(self.min_hits)
+            crops, kept = object_crops(frame_bgr, boxes)
+            unknown[kept] = self.unknown.update(ids[kept], self.unknown.scores(crops))
+            now_flagged = self.unknown.flagged(self.min_hits)
+            flagged_new = sorted(now_flagged - before_flagged - self.unknown_logged)   # one event per track
+            self.unknown_logged.update(flagged_new)
+        t3 = time.perf_counter()
+        self.timing.append({"detector_ms": 1000 * (t1 - t0), "track_monitor_ms": 1000 * (t2 - t1),
+                            "unknown_ms": 1000 * (t3 - t2)})
         return {"frame": self.frame_index, "boxes": boxes, "scores": scores, "classes": classes, "track_ids": ids,
-                "new_classes": new_classes, **state}
+                "new_classes": new_classes, "unknown": unknown, "unknown_new": flagged_new, "uncertain": uncertain,
+                "unknown_flagged": len(self.unknown.flagged(self.min_hits)) if self.unknown is not None else 0, **state}
 
     def status_text(self, result, single_image=False):
         """The top bar. One image has no time window and no tracks (a track counts after `min_hits` frames), so
@@ -221,16 +255,19 @@ class Pipeline:
             return f"{self.monitor.target} purity of this image: {purity}   objects in this image: {result['objects']}"
         return (f"{self.monitor.target} purity (last {self.monitor.window} frames): {purity}"
                 + (f"   forecast next 2 s: {100 * result['forecast_purity']:.0f}%" if not np.isnan(result["forecast_purity"]) else "")
-                + f"   objects counted: {sum(self.tracker.counts())}")
+                + f"   objects counted: {sum(self.tracker.counts())}"
+                + (f"   unknown, inspect: {result.get('unknown_flagged', 0)}" if self.unknown is not None else ""))
 
     def draw(self, frame_bgr, result, single_image=False):
         img = frame_bgr.copy()
         s = max(1.0, img.shape[1] / 960)
-        for b, sc, c, t in zip(result["boxes"], result["scores"], result["classes"], result["track_ids"]):
-            colour = bgr(PALETTE[int(c) % len(PALETTE)])
+        unknown = result.get("unknown", np.zeros(len(result["boxes"]), bool))
+        for b, sc, c, t, u in zip(result["boxes"], result["scores"], result["classes"], result["track_ids"], unknown):
+            colour = UNKNOWN_BGR if u else bgr(PALETTE[int(c) % len(PALETTE)])
             x1, y1, x2, y2 = map(int, b)
             cv2.rectangle(img, (x1, y1), (x2, y2), colour, max(1, int(2 * s)))
-            draw_label(img, f"{self.class_names[int(c)]} #{int(t)} {sc:.2f}", x1, y1, colour, s)
+            text = f"UNKNOWN - inspect #{int(t)} ({self.class_names[int(c)]}?)" if u else f"{self.class_names[int(c)]} #{int(t)} {sc:.2f}"
+            draw_label(img, text, x1, y1, colour, s)
         bar_h = int(34 * s)
         cv2.rectangle(img, (0, 0), (img.shape[1], bar_h), (30, 30, 30), -1)
         cv2.putText(img, self.status_text(result, single_image), (int(8 * s), int(23 * s)), cv2.FONT_HERSHEY_SIMPLEX, 0.55 * s, (255, 255, 255), max(1, int(s)))

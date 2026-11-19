@@ -31,6 +31,13 @@ class by IoU above 0.7 is dropped; the tracker estimates one belt shift per fram
 `pead`, `mixed_plastic_soft`, `mixed_plastic_rigid`, `pet_oleo`); purity over the last 25 frames
 (5 s); alert when contaminants exceed 35%.
 
+**Unknown-object check** (added 2026-11-18, `models/openset/`, O-01): each box is cut out and passed
+through the selected GoogLeNet crop classifier (`googlenet_imagenet_lr0.03`); its score is the distance
+of the 1,024 penultimate features to the 10th nearest of the 15,225 training crops (`stats.npz` holds
+them, 51 MiB). A track whose mean score exceeds **0.6494** is drawn `UNKNOWN - inspect` and counted
+separately. Chosen on validation among four scores; **flag only**: counts, purity and alerts are those
+of the detector's classes.
+
 ## 2. Intended use
 
 **Intended:**
@@ -151,6 +158,20 @@ the design stage; to be checked against the SortWaste paper).
 | JPEG quality 30 / 10 | 0.436 / 0.291 |
 | another plant (ZeroWaste-f), coarse classes | **0.057** (0.323 on its own plant, same folding) |
 
+### 7.5 The unknown-object check (O-01)
+
+| Measure | Value |
+|---|---|
+| Known test objects wrongly flagged (mean over the object's crops) | 3.2% of 839 (metal 2 of 16) |
+| Known test crops wrongly flagged | 6.1% of 3,314 |
+| Held-out SortWaste classes, mean test AUROC over 8 left-out classes | 0.679 (low confidence alone: 0.641) |
+| TACO: SortWaste vs TACO unknowns / TACO known vs TACO unknowns / SortWaste vs TACO known | 0.809 / 0.608 / 0.765 |
+| TACO objects the detector boxes at its threshold | 0 to 4% per category |
+| Time added per frame (GPU, 11 objects) | 26.4 ms median |
+
+The check catches a minority of unseen materials, and on outdoor photos it reacts to the background
+about as much as to the object. An unflagged object is not shown to be one of the 8 classes.
+
 ## 8. Ethical considerations
 
 - **Data terms.** SortWaste has no stated licence; ZeroWaste-f is non-commercial. Neither dataset is
@@ -169,7 +190,9 @@ the design stage; to be checked against the SortWaste paper).
 - Validate the alerts against human-labelled contamination events, not only against the rule.
 - Do not rely on the system for metal or cardboard until their recall is raised.
 - Keep the lens clean and the exposure fixed; watch the share of frames in alert for drift.
-- Never report count purity as mass purity.
+- Never report count purity as mass purity, and never the impact estimate (REPORT 7.4) as a measured
+  mass: it is objects counted x an assumed mass per item.
+- Treat `UNKNOWN - inspect` as a prompt, not a detector of every foreign object (section 7.5).
 - GPU training is not bit-for-bit repeatable; differences inside a seed spread are not evidence.
 
 ## 10. Other trained models
