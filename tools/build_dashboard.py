@@ -9,7 +9,10 @@ self-contained HTML page: no network, no scripts from elsewhere, so it opens fro
 
 The values shown are also embedded in the page as JSON (id "dashboard-data"); tests/test_dashboard.py
 recomputes them from the stored results, so a dashboard that no longer matches the results fails the tests.
-Nothing is chosen or recomputed here: every number is copied from a stage's results.
+Nothing is chosen here. Every number is copied from a stage's results, except the section "Model metrics":
+it recomputes accuracy, precision, recall, F1, confusion matrices, AP, IoU, Dice, MAE, MSE and RMSE from the
+stored predictions with the project's own metric code (model_metrics), and the tests check that they equal
+what the stages reported.
 """
 from __future__ import annotations
 
@@ -22,12 +25,17 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from wsc.core import read_json  # noqa: E402
+from wsc.data.stream import forecast_scores  # noqa: E402
+from wsc.evaluation.classification import evaluate as classification_scores  # noqa: E402
+from wsc.evaluation.detection import interpolated_ap  # noqa: E402
+from wsc.evaluation.segmentation import scores as segmentation_scores  # noqa: E402
 
 STAGES = ("fundamentals", "classify", "detect", "segment", "lstm", "qc", "vae", "benchmarks", "robustness", "explain", "openset",
           "active")
@@ -44,6 +52,97 @@ MOTION_NAMES = {"off": "off", "per_track": "per track", "belt": "belt shift"}
 
 def log(message):
     print(f"[dashboard] {message}", flush=True)
+
+
+# --------------------------------------------------------------------------- #
+# model metrics: recomputed from the stored test predictions
+# --------------------------------------------------------------------------- #
+def ratio(a, b):
+    return a / b if b else float("nan")
+
+
+def model_metrics(R, sfx):
+    """Classification, detection, segmentation, forecast and alert metrics of the test split, recomputed from
+    what the stages stored (predictions, precision-recall curves, confusion counts) with the project's own
+    metric code. tests/test_dashboard.py checks every one against the value the stage reported."""
+    rep = REPO / "reports"
+    c, d, s, l, q = R["classify"], R["detect"], R["segment"], R["lstm"], R["qc"]
+
+    names = c["class_names"]
+    labels = np.load(rep / f"classify{sfx}" / "data" / "labels.npz")["test"]
+    models = []
+    for group in [x["group"] for x in c["benchmark"]] + ["baseline"]:
+        proba = np.load(rep / f"classify{sfx}" / "data" / f"predictions_{group}.npz")["test"]
+        e = classification_scores(labels, proba.argmax(1), len(names))
+        e["weighted_f1"] = float(np.dot(e["f1"], e["support"]) / sum(e["support"]))   # F1 weighted by class size
+        e.update(name=CLASSIFY_NAMES.get(group, "baseline MLP (NumPy)"), selected=group == c["selected_overall"])
+        models.append(e)
+    sel = next(x for x in models if x["selected"])
+    cm = np.asarray(sel["confusion"])
+    weak = int(np.argmin(sel["f1"]))
+    off = cm[weak].copy()
+    off[weak] = -1
+    majority = int(np.bincount(labels, minlength=len(names)).argmax())
+    always = classification_scores(labels, np.full_like(labels, majority), len(names))
+    keys = ("accuracy", "macro_precision", "macro_recall", "macro_f1", "weighted_f1")
+    classification = {
+        "names": names, "n": sel["n"], "model": sel["name"], "summary": {k: sel[k] for k in keys},
+        "per_class": [{"name": n, "support": sel["support"][i], "precision": sel["precision"][i], "recall": sel["recall"][i],
+                       "f1": sel["f1"][i]} for i, n in enumerate(names)],
+        "confusion": sel["confusion"],
+        "weakest": {"name": names[weak], "f1": sel["f1"][weak], "to": names[int(off.argmax())], "count": int(off.max()),
+                    "of": int(cm[weak].sum())},
+        "majority": {"name": names[majority], "accuracy": always["accuracy"], "macro_f1": always["macro_f1"]},
+        "models": sorted([{"name": x["name"], "selected": x["selected"], **{k: x[k] for k in keys}} for x in models],
+                         key=lambda x: -x["macro_f1"])}
+
+    # detection: AP@0.5 and the best-F1 point of each class from its stored precision-recall curve (IoU 0.5)
+    run = d["selected"]
+    stored = d["evaluation"][run]["test"]
+    curves = np.load(rep / f"detect{sfx}" / "data" / "pr_curves_test.npz")
+    rows = []
+    for k, n in enumerate(d["class_names"]):
+        n_gt = int(stored["n_gt"][k])
+        key = f"{run}__{k}__recall"
+        rec = curves[key] if key in curves.files else np.zeros(0)
+        tp = np.round(np.diff(np.concatenate([[0.0], rec * n_gt])))   # back to the true-positive flags, in score order
+        ap, rec, pre = interpolated_ap(tp, n_gt)
+        f1 = 2 * pre * rec / np.maximum(pre + rec, 1e-12) if len(rec) else np.zeros(1)
+        j = int(f1.argmax())
+        rows.append({"name": n, "boxes": n_gt, "ap50": ap, "precision": float(pre[j]) if len(pre) else 0.0,
+                     "recall": float(rec[j]) if len(rec) else 0.0, "f1": float(f1[j]),
+                     "score": stored["best_f1"][k]["score_threshold"], "max_recall": float(rec[-1]) if len(rec) else 0.0})
+    detection = {"model": DETECT_NAMES.get(run, run), "per_class": rows,
+                 "map50": float(np.nanmean([x["ap50"] for x in rows])),
+                 "map75": stored["map75"], "map50_95": stored["map50_95"]}     # these two need every IoU threshold: as stored
+
+    seg = segmentation_scores(s["evaluation"]["test"]["confusion"])
+    segmentation = {"per_class": [{"name": n, "iou": seg["iou"][i + 1], "dice": seg["dice"][i + 1]}
+                                  for i, n in enumerate(s["class_names"])],
+                    "background_iou": seg["iou"][0], "miou": seg["miou_classes"], "mdice": seg["mdice_classes"],
+                    "pixel_accuracy": seg["pixel_accuracy"], "pixels": seg["pixels"]}
+
+    path = rep / f"lstm{sfx}" / "data" / "forecasts_test.npz"
+    z = np.load(path) if path.exists() else None                     # smoke runs keep no forecasts: then as stored
+    forecast = []
+    for m in ("lstm", "rnn", "persistence", "moving_average"):
+        f = forecast_scores(z[m], z["truth"], z["target_ids"], l["alert_share"]) if z is not None else l["test"][m]
+        forecast.append({"name": LSTM_NAMES[m], "selected": m == "lstm", "mae": f["purity_mae_points"],
+                         "mse": f["purity_rmse_points"] ** 2, "rmse": f["purity_rmse_points"], "bias": f["purity_bias_points"],
+                         "alert_precision": f["alert_precision"], "alert_recall": f["alert_recall"], "alert_f1": f["alert_f1"],
+                         "windows": f["windows"]})
+
+    used = "per_class" if q["thresholds"]["adopted"] else "single"
+    pt = q["thresholds"]["purity"]["test"][used]
+    tp, fp = pt["alerts_found"], pt["false_alerts"]
+    fn = pt["true_alerts"] - tp
+    p, r = ratio(tp, tp + fp), ratio(tp, tp + fn)
+    alerts = {"windows": pt["windows"], "tp": tp, "fp": fp, "fn": fn, "tn": pt["windows"] - tp - fp - fn,
+              "precision": p, "recall": r, "f1": ratio(2 * p * r, p + r), "purity_mae": pt["mae_points"],
+              "purity_bias": pt["bias_points"], "purity_max": pt["max_error_points"]}
+
+    return {"recomputed_forecasts": z is not None, "classification": classification, "detection": detection,
+            "segmentation": segmentation, "forecast": forecast, "alerts": alerts}
 
 
 # --------------------------------------------------------------------------- #
@@ -179,7 +278,8 @@ def collect(smoke=False):
     return {"smoke": smoke, "sources": {k: R[k].get("generated") for k in STAGES}, "acceptance": acceptance,
             "context": context, "classify": classify, "detect_runs": detect_runs, "detect_classes": detect_cls,
             "segment": segment, "lstm": lstm, "forecast": forecast, "vae": vae, "qc": qc, "speed": speed,
-            "robust": robust, "fundamentals": fundamentals, "explain": explain, "openset": openset, "active": active}
+            "robust": robust, "fundamentals": fundamentals, "explain": explain, "openset": openset, "active": active,
+            "metrics": model_metrics(R, sfx)}
 
 
 # --------------------------------------------------------------------------- #
@@ -296,7 +396,134 @@ svg.chart text.label { fill:var(--ink); } svg.chart text.tick { fill:var(--muted
 .meter .fill { display:block; height:100%; background:var(--accent); border-radius:4px; }
 .grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; }
 ul.links { columns:2; padding-left:18px; } @media (max-width:640px) { ul.links { columns:1; } }
+table.cmt { width:auto; font-size:13px; } table.cmt th { font-size:12px; }
+table.cmt td.cm { position:relative; min-width:44px; padding:5px 7px; }
+.cmfill { position:absolute; inset:1px; background:var(--accent); border-radius:3px; }
+.cmv { position:relative; } td.diag .cmv { font-weight:700; }
 """
+
+
+METRIC_CHOICE = [
+    ("Material of each crop (8 very unequal classes)", "accuracy, precision, recall, F1, macro-F1, confusion matrix",
+     "PET and cartons are common, metal and cardboard rare: accuracy is carried by the common classes, macro-F1 "
+     "counts every class the same, and the recall of the rare contaminants is what an operator needs.",
+     "wsc/evaluation/classification.py"),
+    ("Objects in a frame (box and class)", "IoU, precision-recall curve, AP, mAP@0.5, mAP@0.5:0.95",
+     "A detection must be in the right place (IoU at least 0.5) and of the right class; AP sums up precision over "
+     "every recall level, so it does not depend on one score threshold.", "wsc/evaluation/detection.py"),
+    ("Material of each pixel", "IoU and Dice per class, pixel accuracy",
+     "90% of the pixels are background, so pixel accuracy looks good even for a poor model; IoU per class does not.",
+     "wsc/evaluation/segmentation.py"),
+    ("Purity of the next 2 s (a number)", "MAE, MSE, RMSE, bias (percentage points)",
+     "A regression: MAE is the typical miss, RMSE weighs large misses more, bias shows a forecast that is "
+     "always too high or too low.", "wsc/data/stream.py"),
+    ("Contamination alert per 5 s window (yes / no)", "precision, recall, F1 of the alerts",
+     "A missed alert lets a dirty bale through (recall); a false alert costs an operator's time (precision).",
+     "wsc/quality_control/purity.py"),
+    ("Object of a class never taught (unknown)", "AUROC, false-rejection rate",
+     "AUROC measures how well a score separates known from unknown at every threshold (0.5 is chance); the "
+     "false-rejection rate is what the check costs on normal objects.", "wsc/quality_control/openset.py"),
+]
+
+
+def confusion_html(cm, names):
+    """Rows: the true class, columns: the predicted one; each cell shaded by its share of the row (its recall)."""
+    cm = np.asarray(cm)
+    head = "".join(f'<th class="num" title="{E(n)}">{E(n)}</th>' for n in names)
+    rows = []
+    for i, n in enumerate(names):
+        total = int(cm[i].sum())
+        cells = []
+        for j in range(len(names)):
+            share = cm[i, j] / total if total else 0.0
+            ink = ' style="color:#fff"' if share > 0.45 else ""
+            cells.append(f'<td class="num cm{" diag" if i == j else ""}" title="{E(n)} predicted as {E(names[j])}: {cm[i, j]} of '
+                         f'{total} ({100 * share:.0f}%)"><span class="cmfill" style="opacity:{0.9 * share:.3f}"></span>'
+                         f'<span class="cmv"{ink}>{cm[i, j]}</span></td>')
+        rows.append(f"<tr><th>{E(n)}</th>{''.join(cells)}<td class=\"num\">{total}</td></tr>")
+    return (f'<table class="cmt"><thead><tr><th>true \\ predicted</th>{head}<th class="num">crops</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def render_metrics(M, add):
+    c, dt, sg, al = M["classification"], M["detection"], M["segmentation"], M["alerts"]
+    s = c["summary"]
+    add("<h2>Model metrics, recomputed from the stored predictions</h2>")
+    add("<p>Every number in this section is calculated again when the page is built, from the test predictions the "
+        "stages saved (<code>reports/classify/data/</code>, <code>reports/detect/data/</code>, <code>reports/lstm/data/</code>, "
+        "the segmentation confusion counts) with the project's own metric code; <code>tests/test_dashboard.py</code> checks "
+        "that each equals what the stage reported. TP, FP, FN: true positives, false positives, false negatives.</p>")
+    add('<div class="card">' + table(["Task", "Metrics", "Why these", "Calculated in"],
+        [[E(a), E(b), E(w), f"<code>{E(f)}</code>"] for a, b, w, f in METRIC_CHOICE], numeric_from=9) + "</div>")
+
+    add(f"<h3>Classification: {E(c['model'])}, {c['n']:,} test crops</h3><div class=\"tiles\">")
+    for label, key, how in (("Accuracy", "accuracy", "correct crops / all crops"),
+                            ("Macro precision", "macro_precision", "mean over classes of TP / (TP + FP)"),
+                            ("Macro recall", "macro_recall", "mean over classes of TP / (TP + FN)"),
+                            ("Macro-F1", "macro_f1", "mean over classes of 2PR / (P + R)"),
+                            ("Weighted F1", "weighted_f1", "F1 weighted by the crops of each class")):
+        add(f'<div class="tile"><div class="label">{label}</div><div class="value">{num(s[key], 3)}</div>'
+            f'<div class="sub">{E(how)}</div></div>')
+    mj = c["majority"]
+    add(f'</div><p class="note"><b>Why accuracy alone misleads:</b> always answering "{E(mj["name"])}" scores accuracy '
+        f'{num(mj["accuracy"], 3)} but macro-F1 {num(mj["macro_f1"], 3)}. Weakest class: <b>{E(c["weakest"]["name"])}</b> '
+        f'(F1 {num(c["weakest"]["f1"], 3)}); {c["weakest"]["count"]} of its {c["weakest"]["of"]} crops are called '
+        f'<b>{E(c["weakest"]["to"])}</b>.</p><div class="card">')
+    add(table(["Class", "Test crops", "Precision", "Recall", "F1"],
+              [[E(x["name"]), f'{x["support"]:,}', num(x["precision"], 3), num(x["recall"], 3), num(x["f1"], 3)]
+               for x in c["per_class"]]))
+    add('</div><div class="card"><p class="small">Confusion matrix (rows: true class, columns: predicted; shading: share '
+        'of the row, so the diagonal is each class\'s recall).</p>' + confusion_html(c["confusion"], c["names"]) + "</div>")
+    add('<div class="card"><p class="small">Every classifier on the same test crops (the baseline is the NumPy MLP of '
+        'week 2):</p>' + table(["Model", "Accuracy", "Macro precision", "Macro recall", "Macro-F1", "Weighted F1"],
+        [[E(x["name"]) + (" (selected)" if x["selected"] else ""), *(num(x[k], 3) for k in
+          ("accuracy", "macro_precision", "macro_recall", "macro_f1", "weighted_f1"))] for x in c["models"]]) + "</div>")
+
+    add(f"<h3>Detection: {E(dt['model'])}, test frames</h3>")
+    add(f'<p>mAP@0.5 <b>{num(dt["map50"], 3)}</b> (recomputed: the mean of the AP@0.5 below), mAP@0.75 {num(dt["map75"], 3)}, '
+        f'mAP@0.5:0.95 {num(dt["map50_95"], 3)} (these two need all ten IoU thresholds and are as the stage stored them). '
+        'AP = area under the precision-recall curve, sampled at 101 recall points. The best-F1 point is the score '
+        'threshold where 2PR / (P + R) is highest.</p><div class="card">')
+    add(table(["Class", "Test boxes", "AP@0.5", "Precision at best F1", "Recall at best F1", "Best F1", "Score threshold",
+               "Recall at score 0.001"],
+              [[E(x["name"]), f'{x["boxes"]:,}', num(x["ap50"], 3), num(x["precision"], 3), num(x["recall"], 3), num(x["f1"], 3),
+                num(x["score"], 2), num(x["max_recall"], 3)] for x in dt["per_class"]]))
+    w = sorted(dt["per_class"], key=lambda x: x["ap50"])[:2]
+    weakest = " and ".join("<b>%s</b> (AP %s, %s boxes)" % (E(x["name"]), num(x["ap50"], 3), f'{x["boxes"]:,}') for x in w)
+    found = " and ".join("%.0f%%" % (100 * x["max_recall"]) for x in w)
+    add(f'<p class="note">Weakest classes: {weakest}; even at the lowest score the detector finds {found} of their '
+        'boxes.</p></div>')
+
+    add("<h3>Segmentation (ZeroWaste-f), test pixels</h3><div class=\"card\">")
+    add(table(["Class", "IoU = TP / (TP + FP + FN)", "Dice = 2TP / (2TP + FP + FN)"],
+              [[E(x["name"]), num(x["iou"], 3), num(x["dice"], 3)] for x in sg["per_class"]]
+              + [["mean over the 4 classes", num(sg["miou"], 3), num(sg["mdice"], 3)]]))
+    add(f'<p class="note">Pixel accuracy {num(sg["pixel_accuracy"], 3)} over {sg["pixels"]:,} pixels, background IoU '
+        f'{num(sg["background_iou"], 3)}: high because most pixels are belt, which is why the classes are scored by IoU.</p></div>')
+
+    src = "recomputed from the saved forecasts" if M["recomputed_forecasts"] else "as stored (this run saved no forecasts)"
+    add(f"<h3>Regression: purity of the next 2 s, {M['forecast'][0]['windows']} test windows ({src})</h3>")
+    add('<p>error = forecast purity - true purity, in percentage points. MAE = mean |error|; MSE = mean error&sup2;; '
+        'RMSE = &radic;MSE, back in points, and larger than MAE when some misses are large; bias = mean error. The '
+        'alert columns apply the alert rule to the forecast and to the truth.</p><div class="card">')
+    add(table(["Forecaster", "MAE", "MSE", "RMSE", "Bias", "Alert precision", "Alert recall", "Alert F1"],
+              [[E(x["name"]) + (" (used)" if x["selected"] else ""), num(x["mae"], 2), num(x["mse"], 1), num(x["rmse"], 2),
+                f'{x["bias"]:+.2f}', num(x["alert_precision"], 3), num(x["alert_recall"], 3), num(x["alert_f1"], 3)]
+               for x in M["forecast"]]))
+    add("</div>")
+
+    add(f"<h3>The whole chain: contamination alerts on the {al['windows']} test windows of 5 s</h3><div class=\"grid2\"><div class=\"card\">")
+    add(table(["", "Alert due", "No alert due"], [["Alert raised", f'{al["tp"]} (TP)', f'{al["fp"]} (FP)'],
+                                                 ["No alert", f'{al["fn"]} (FN)', f'{al["tn"]} (TN)']]))
+    add('</div><div class="card">' + table(["Measure", "Value"], [
+        ["Precision = TP / (TP + FP)", num(al["precision"], 3)], ["Recall = TP / (TP + FN)", num(al["recall"], 3)],
+        ["F1", num(al["f1"], 3)], ["Purity MAE per window (points)", num(al["purity_mae"], 2)],
+        ["Purity bias (points)", f'{al["purity_bias"]:+.2f}'], ["Largest purity error (points)", num(al["purity_max"], 2)]]))
+    low = al["purity_bias"] < 0
+    why = ("the chain misses target-stream objects more often than contaminants, so contaminants look more common" if low
+           else "the chain misses contaminants more often than target-stream objects")
+    add(f'<p class="note">{al["tp"]} of {al["tp"] + al["fn"]} due alerts raised, {al["fp"]} false. Purity reads '
+        f'{"low" if low else "high"} on average (bias {al["purity_bias"]:+.2f} points): {why}.</p></div></div>')
 
 
 def render(D, out_path, commit):
@@ -328,6 +555,8 @@ def render(D, out_path, commit):
     add('<div class="card">' + table(["Need", "Measure", "Target", "Measured", "Status", "Evidence"],
         [[E(a["need"]), E(a["measure"]), E(a["target_text"]), num(a["value"], a["digits"]), status(a["met"]), E(a["source"])]
          for a in A], numeric_from=9) + "</div>")
+
+    render_metrics(D["metrics"], add)
 
     add("<h2>Material classification (object crops, 8 classes)</h2>")
     add('<p>Test macro-F1 per crop with 95% intervals from resampling whole objects; the selected model in colour.</p><div class="card">')

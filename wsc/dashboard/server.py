@@ -9,8 +9,9 @@ page open in the same browser cannot start runs or read the data.
     GET  /api/history           saved runs                  GET  /api/export    CSV, PDF, video of a run
     GET  /api/xai/cases|thumb|explain|live|live_explain     the "Explainable AI" page
     GET  /api/review, /api/review/crop                      the review queue (active learning)
+    GET  /api/code/map|file|search                          the code map: topic -> file and line (read only)
     GET  /reports/...           the stage reports (read only)
-    POST /api/start|stop|image|pick|open|shutdown|review/label
+    POST /api/start|stop|image|pick|open|shutdown|review/label|code/open
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ import numpy as np
 
 from ..core import REPO, read_json, to_jsonable
 from ..quality_control import review as RV
+from . import codemap as CM
 from . import session as S
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -387,6 +389,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self.app.review_state())
             if route == "/api/review/crop":
                 return self._send(200, RV.crop_path(q.get("id", [""])[0]).read_bytes(), "image/png")
+            if route == "/api/code/map":
+                return self._send(200, {"topics": CM.load_map(), "files": CM.all_files(), "editor": CM.editor()})
+            if route == "/api/code/file":
+                rel = q.get("path", [""])[0]
+                return self._send(200, {"path": rel, "lines": CM.read_lines(rel)})
+            if route == "/api/code/search":
+                return self._send(200, {"hits": CM.search(q.get("q", [""])[0])})
             if route == "/api/xai/live":
                 return self._send(200, self.app.live_objects())
             if route == "/api/xai/live_explain":
@@ -429,6 +438,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, self.app.review_label(body))
             if route == "/api/open":
                 return self._send(200, self.app.open_folder(body.get("run")))
+            if route == "/api/code/open":
+                return self._send(200, CM.open_in_editor(body.get("path"), body.get("line")))
             if route == "/api/shutdown":
                 self._send(200, {"ok": True})
                 threading.Thread(target=self.server.stop, daemon=True).start()

@@ -1,5 +1,11 @@
 # Final Presentation: Slide Content
 
+> **The slide deck is `docs/PRESENTATION.pptx`** (2026-11-22, 16 slides with speaker notes, organised by the
+> viva rubric: problem, data and leakage, architecture and hyperparameters, forward and backward pass,
+> pipeline and contributions, metrics, baselines, error analysis, reproducibility). Fill in the name and
+> roll number on slide 1 and the own account on slide 11. The content below is the earlier 17-slide
+> outline of 2026-11-16, kept for reference.
+
 Content for the final presentation (deliverable 24): 17 slides of about one minute each. Per slide:
 the title, the text on the slide (short; the speaker says the rest), the figure to put on it (all in the
 repository), and speaker notes. Every number comes from `docs/REPORT.md` and `reports/dashboard.html`.

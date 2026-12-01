@@ -3,6 +3,16 @@
 Waste Sorting and Recycling Quality Controller (Project 07, CSAI3027P).
 Last updated: 2026-11-19. On the student's request of 2026-11-18 (started on CONTINUE, plan approved the same day): a **sustainability impact estimate** on the live dashboard (REPORT 7.4), an **unknown-object check** with TACO as held-out categories (new stage `openset`, O-01, REPORT 9.6) and **active learning** with a review queue and a before/after experiment (new stage `active`, A-01, REPORT 7.5). Both stages ran in full; the dashboard was checked in screenshots with a demo run (three defects found and fixed, see Tests run); 366 tests pass with none skipped. **Committed** on the student's go-ahead of 2026-11-19 (the commit after `8341e24`); `package.bat` rebuilt the submission zip from it, and the older `8341e24` zip was deleted on the student's request. No decision is open.
 
+**2026-11-22 (the student's request, not committed):** the metric dashboard has a section **"Model metrics,
+recomputed from the stored predictions"** (`tools/build_dashboard.py` `model_metrics`): accuracy, macro and
+weighted precision, recall and F1, the confusion matrix, per-class AP and best-F1 points, IoU and Dice, MAE,
+MSE and RMSE of the forecasters, the alerts' 2x2 table, and why each metric fits its task; all equal the
+stage results (`tests/test_dashboard.py`). The live dashboard has a **Code map** page (`configs/code_map.yaml`,
+`wsc/dashboard/codemap.py`, routes `/api/code/*`): 36 topics, 126 places, each found by its text, shown
+with the line highlighted and opened in VS Code (`tests/test_code_map.py`). `train.bat dashboard` rerun;
+`test.bat`: 381 tests, OK. The slide deck `docs/PRESENTATION.pptx` (16 slides, speaker notes) was built
+from the dashboard's numbers. To do before it counts: the student's review, commit, `package.bat`.
+
 ## Current phase
 
 **All sixteen pipeline stages have run in full** (the last added, `openset` and `active`, through `train.bat` on 2026-11-19; `dashboard` rerun at 02:08).

@@ -1,0 +1,468 @@
+# Code map of the live dashboard (page "Code map", wsc/dashboard/codemap.py): each topic of the course
+# and of the viva -> the files and lines that implement it.
+#
+# A place names its file and a piece of text on the line it points at (`find`), optionally the first
+# line after another piece of text (`after`), so the line number is found when the page asks and stays
+# right when the file changes. tests/test_code_map.py fails if a text is no longer in its file.
+# `keys` are extra search words for the topic.
+
+topics:
+  # ------------------------------------------------------------------ problem and data
+  - id: problem
+    group: Problem and data
+    title: Problem definition and measurable targets
+    keys: [objective, acceptance, target, requirement, use case, input, output]
+    summary: >-
+      Input: a camera frame of the sorting belt. Output: every object with its material, each object
+      counted once, the count purity of the target stream over 5 s, an alert above 35% contaminants and a
+      forecast of the next 2 s. The targets were written down before any training.
+    places:
+      - {path: configs/acceptance.yaml, find: "targets:", note: "the five acceptance targets (mAP, macro-F1, purity error, speed, memory)"}
+      - {path: configs/streams.yaml, find: "alert_contaminant_share", note: "the alert rule: contaminants above 35% of a 5 s window"}
+      - {path: tools/build_dashboard.py, find: "for t in acc_cfg[\"targets\"]:", note: "where each target is checked against the measured value"}
+
+  - id: audit
+    group: Problem and data
+    title: Dataset audit (origin, size, labels, quality)
+    keys: [dataset, sortwaste, zerowaste, quality, duplicates, tracks, labels]
+    summary: >-
+      Before any model, the raw datasets were read and checked: frame and box counts, classes, tracks of
+      the same object across frames, duplicates and broken files.
+    places:
+      - {path: tools/dataset_audit.py, find: "def track_analysis", note: "objects followed across frames (5,511 physical objects behind 87,525 boxes)"}
+      - {path: tools/dataset_audit.py, find: "def duplicate_analysis", note: "near-duplicate frames between splits"}
+      - {path: configs/datasets.yaml, find: "seed:", note: "where the datasets are and the project seed"}
+
+  - id: split
+    group: Problem and data
+    title: Train / validation / test split and leakage prevention
+    keys: [leakage, leak, split, train, validation, test, shared objects, group]
+    summary: >-
+      The same physical object appears in many frames. If it were in training and in test, the test score
+      would be too optimistic. Training frames that show an object of the val or test split are removed,
+      and the stage stops if any object is still shared.
+    places:
+      - {path: tools/prepare_data.py, find: "def train_frames_sharing_a_track", note: "finds training frames that share an object with val/test"}
+      - {path: tools/prepare_data.py, find: "def frames_listed_in_two_splits", note: "the same frame listed in two splits"}
+      - {path: tools/prepare_data.py, find: "objects are still shared between training and val/test", note: "the hard stop if anything still leaks"}
+      - {path: wsc/evaluation/classification.py, find: "def bootstrap_by_group", note: "confidence intervals resample whole objects, not single crops"}
+
+  - id: preprocessing
+    group: Problem and data
+    title: Preprocessing (resize, crops, normalisation)
+    keys: [resize, crop, normalise, normalize, 960x540, preprocessing, imagenet mean]
+    summary: >-
+      Frames are resized to 960x540; each object is cut out as a square crop for the classifiers; pixel
+      values are scaled to 0-1 and normalised with the ImageNet mean and standard deviation.
+    places:
+      - {path: tools/prepare_data.py, find: "def convert_image", note: "one frame resized and its boxes scaled"}
+      - {path: tools/prepare_data.py, find: "def square_crop", note: "the square object crop"}
+      - {path: wsc/data/augment.py, find: "def normalize", note: "ImageNet normalisation"}
+      - {path: wsc/data/augment.py, find: "def eval_transform", note: "what validation and test crops get (no augmentation)"}
+      - {path: wsc/data/detection.py, find: "def to_canvas", note: "detector input: 640x360 frame on a 640x384 canvas"}
+
+  - id: augmentation
+    group: Problem and data
+    title: Data augmentation
+    keys: [augment, flip, rotate, colour jitter, color, scale, translate]
+    summary: >-
+      Only training images are changed at random (crop, scale, rotation, flips, brightness, contrast,
+      saturation) so that the network sees more variety. Validation and test images are never changed.
+    places:
+      - {path: wsc/data/augment.py, find: "class CropAugment", note: "augmentation of the classifier crops"}
+      - {path: wsc/data/augment.py, find: "def colour_jitter", note: "brightness, contrast, saturation"}
+      - {path: wsc/data/detection.py, find: "class DetectionAugment", note: "augmentation of detector frames, boxes moved with the image"}
+      - {path: configs/detect.yaml, find: "augmentation: {enabled: true", note: "the detector's augmentation settings"}
+
+  - id: imbalance
+    group: Problem and data
+    title: Class imbalance and class weighting
+    keys: [imbalance, rare, weights, balanced, metal, cardboard]
+    summary: >-
+      Rare contaminants (metal, cardboard) have few examples. The classifier loss gives each class a weight
+      inversely proportional to its training count, so a missed metal crop costs more than a missed PET crop.
+    places:
+      - {path: wsc/train/classifier.py, find: "def balanced_class_weights", note: "the weights"}
+      - {path: wsc/train/classifier.py, find: "criterion = nn.CrossEntropyLoss(", note: "where they enter the loss"}
+
+  - id: synthetic
+    group: Problem and data
+    title: Synthetic data (conditional VAE), never in val or test
+    keys: [synthetic, generated, vae, samples, generative]
+    summary: >-
+      A conditional VAE generates crops of rare classes. They were used only in a training study with a
+      control; validation and test contain real images only.
+    places:
+      - {path: wsc/models/vae.py, find: "class ConditionalVAE", note: "encoder and decoder conditioned on the class"}
+      - {path: wsc/models/vae.py, find: "def vae_loss", note: "reconstruction + beta x KL divergence"}
+      - {path: tools/run_vae.py, find: "loss.backward()", note: "the VAE training step"}
+
+  # ------------------------------------------------------------------ architecture
+  - id: detector
+    group: Model architecture
+    title: Detector CNN (WasteYOLO-R18) - the main model
+    keys: [cnn, yolo, detector, backbone, neck, head, resnet, pan, architecture, layers]
+    summary: >-
+      ResNet-18 backbone (ImageNet weights) -> PAN neck that mixes three scales -> anchor-free head that
+      predicts, at every grid point, a class score per class and the distances to the four box sides.
+    places:
+      - {path: wsc/models/detection.py, find: "class WasteYOLO", note: "the whole network"}
+      - {path: wsc/models/detection.py, find: "class ResNet18Backbone", note: "backbone: features at 1/8, 1/16, 1/32"}
+      - {path: wsc/models/detection.py, find: "class PANNeck", note: "neck: top-down and bottom-up mixing of the scales"}
+      - {path: wsc/models/detection.py, find: "class YoloHead", note: "head: class scores and box distributions"}
+      - {path: wsc/models/detection.py, find: "class Conv(nn.Module)", note: "the basic block: convolution + batch norm + SiLU"}
+
+  - id: classifier
+    group: Model architecture
+    title: Crop classifiers (GoogLeNet, ResNet-18, WasteCNN)
+    keys: [googlenet, inception, resnet, residual, wastecnn, classifier, cnn]
+    summary: >-
+      Each detected object can be cut out and named by a classifier. GoogLeNet (Inception blocks: 1x1, 3x3,
+      5x5 convolutions side by side) was selected on validation; ResNet-18 (residual blocks) and the
+      small WasteCNN are the alternatives.
+    places:
+      - {path: wsc/models/classifiers.py, find: "class GoogLeNet", note: "selected classifier"}
+      - {path: wsc/models/classifiers.py, find: "class Inception", note: "the Inception block"}
+      - {path: wsc/models/classifiers.py, find: "class BasicBlock", note: "the residual block of ResNet-18: output = F(x) + x"}
+      - {path: wsc/models/classifiers.py, find: "class WasteCNN", note: "small CNN trained from scratch"}
+
+  - id: lstm
+    group: Model architecture
+    title: LSTM stream monitor (forecast of the next 2 s)
+    keys: [lstm, rnn, recurrent, sequence, forecast, gates, temporal]
+    summary: >-
+      A 2-layer LSTM (64 units) reads 6 s of per-frame counts and predicts the mix of materials of the
+      next 2 s and whether an alert is coming. Gates decide what to keep, forget and output.
+    places:
+      - {path: wsc/models/sequence.py, find: "class StreamForecaster", note: "the LSTM / RNN model"}
+      - {path: wsc/models/sequence.py, find: "def lstm_by_hand", note: "the gate equations written out, checked against PyTorch"}
+      - {path: configs/lstm.yaml, find: "input_len: 30", note: "30 frames in, 10 frames ahead"}
+
+  - id: activations
+    group: Model architecture
+    title: Activation functions
+    keys: [activation, relu, sigmoid, tanh, softmax, silu]
+    summary: >-
+      Non-linear functions applied after each layer; without them a deep network would be one linear map.
+      ReLU/SiLU inside the CNNs, sigmoid for the detector's class scores, softmax for the classifier.
+    places:
+      - {path: wsc/fundamentals/activations.py, find: "def relu", note: "ReLU and its derivative (NumPy)"}
+      - {path: wsc/fundamentals/activations.py, find: "def sigmoid", note: "sigmoid, written to be numerically stable"}
+      - {path: wsc/fundamentals/activations.py, find: "def softmax", note: "softmax"}
+      - {path: wsc/models/detection.py, find: "nn.SiLU(inplace=True)", note: "SiLU in the detector"}
+
+  - id: hyperparameters
+    group: Model architecture
+    title: Hyperparameters (learning rate, batch size, epochs)
+    keys: [hyperparameter, learning rate, lr, batch size, epochs, momentum, weight decay, patience]
+    summary: >-
+      All settings live in configs/*.yaml, so a run is described by its file. Detector: SGD lr 0.01,
+      momentum 0.937, batch 16, up to 100 epochs. Classifier: SGD, batch 128, 30 epochs. LSTM: Adam lr 0.001, batch 64.
+    places:
+      - {path: configs/detect.yaml, find: "batch_size: 16", note: "detector settings"}
+      - {path: configs/detect.yaml, find: "wasteyolo_r18: {kind: yolo", note: "the selected detector's lr, epochs, patience"}
+      - {path: configs/classify.yaml, find: "batch_size: 128", note: "classifier settings"}
+      - {path: configs/lstm.yaml, find: "lr: 0.001", note: "LSTM settings"}
+
+  # ------------------------------------------------------------------ learning
+  - id: forward
+    group: How the network learns
+    title: Forward propagation
+    keys: [forward, forward pass, propagation, inference, z = wx + b, prediction]
+    summary: >-
+      Data flows from the input through every layer to the output: each layer computes z = x W + b and
+      then a = f(z). In the detector: backbone -> neck -> head.
+    places:
+      - {path: wsc/fundamentals/mlp.py, find: "self.z = x @ self.W + self.b", note: "one layer by hand: z = x W + b, then a = f(z)"}
+      - {path: wsc/fundamentals/mlp.py, find: "def forward", after: "class MLP", note: "the whole MLP: layer after layer"}
+      - {path: wsc/models/detection.py, find: "def forward", after: "class WasteYOLO", note: "the detector's forward pass"}
+      - {path: wsc/models/classifiers.py, find: "def forward", after: "class GoogLeNet", note: "GoogLeNet's forward pass"}
+
+  - id: loss
+    group: How the network learns
+    title: Loss functions (what is minimised)
+    keys: [loss, cross entropy, bce, ciou, iou loss, dfl, focal, mse, objective]
+    summary: >-
+      The loss is one number that says how wrong the network is. Classifier: cross-entropy. Detector:
+      box loss (CIoU) + distribution focal loss + binary cross-entropy for the class scores. LSTM:
+      soft cross-entropy of the composition + alert BCE.
+    places:
+      - {path: wsc/fundamentals/losses.py, find: "def softmax_cross_entropy", note: "cross-entropy by hand (NumPy)"}
+      - {path: wsc/fundamentals/losses.py, find: "def mean_squared_error", note: "MSE by hand"}
+      - {path: wsc/train/detection_losses.py, find: "class YoloLoss", note: "the detector loss: CIoU 7.5 + BCE 0.5 + DFL 1.5"}
+      - {path: wsc/models/boxes.py, find: "def complete_iou", note: "CIoU: overlap, centre distance and shape"}
+      - {path: wsc/train/sequence.py, find: "def soft_cross_entropy", note: "LSTM loss"}
+
+  - id: backprop
+    group: How the network learns
+    title: Backpropagation (chain rule)
+    keys: [backprop, backpropagation, backward, gradient, chain rule, autograd, derivative]
+    summary: >-
+      The error is sent backwards through the layers with the chain rule: each layer gets dL/da, computes
+      its own dL/dW and dL/db and passes dL/dx to the layer before it. Checked against finite differences.
+    places:
+      - {path: wsc/fundamentals/mlp.py, find: "grad_z = grad_a * self.df(self.z, self.a)", note: "one layer by hand: dL/dz, then dL/dW = x^T dL/dz"}
+      - {path: wsc/fundamentals/mlp.py, find: "for layer in reversed(self.layers):", note: "the whole network, last layer first"}
+      - {path: wsc/tensor_math/autodiff.py, find: "def backward(self):", note: "the project's own small autograd"}
+      - {path: wsc/fundamentals/gradcheck.py, find: "def numerical_gradient", note: "the check: gradients by finite differences"}
+      - {path: wsc/train/detector.py, find: "scaler.scale(loss).backward()", note: "PyTorch's backward in the detector training"}
+
+  - id: optimizer
+    group: How the network learns
+    title: Gradient descent and optimizers (SGD, momentum, Nesterov, Adam)
+    keys: [optimizer, sgd, momentum, nesterov, adam, gradient descent, update, step]
+    summary: >-
+      After backpropagation every weight moves a small step against its gradient: w <- w - lr x dL/dw.
+      Momentum keeps part of the previous step; Nesterov looks ahead before it steps.
+    places:
+      - {path: wsc/fundamentals/optimizers.py, find: "class SGD", note: "plain gradient descent, by hand"}
+      - {path: wsc/fundamentals/optimizers.py, find: "class Momentum", note: "momentum"}
+      - {path: wsc/fundamentals/optimizers.py, find: "class Nesterov", note: "Nesterov momentum"}
+      - {path: wsc/fundamentals/optimizers.py, find: "def stability_limit", note: "the largest learning rate that does not diverge"}
+      - {path: wsc/train/detector.py, find: "optimizer = torch.optim.SGD(", note: "the detector's optimizer"}
+      - {path: wsc/train/sequence.py, find: "torch.optim.Adam(", note: "the LSTM's optimizer"}
+
+  - id: schedule
+    group: How the network learns
+    title: Learning-rate schedule (warm-up, cosine, plateau)
+    keys: [schedule, warmup, warm-up, cosine, plateau, learning rate]
+    summary: >-
+      The learning rate starts small (warm-up), rises to its value and then falls along a cosine curve,
+      so the last epochs make fine adjustments.
+    places:
+      - {path: wsc/train/detector.py, find: "def lr_factor", note: "detector: warm-up then cosine to 1% of the rate"}
+      - {path: wsc/train/classifier.py, find: "def lr_factor", note: "classifier: warm-up then cosine"}
+      - {path: wsc/train/sequence.py, find: "ReduceLROnPlateau", note: "LSTM: halve the rate when validation stops improving"}
+
+  - id: training_loop
+    group: How the network learns
+    title: Training loop (loss minimisation, epoch by epoch)
+    keys: [training, train, epoch, loop, minimisation, minimization, fit, step]
+    summary: >-
+      For every batch: forward pass, loss, backward pass, optimizer step. After each epoch the model is
+      scored on validation and the best epoch is kept.
+    places:
+      - {path: wsc/fundamentals/training.py, find: "def fit(", note: "the NumPy training loop of the baseline MLP"}
+      - {path: wsc/train/detector.py, find: "def train_detector", note: "the detector's training loop"}
+      - {path: wsc/train/classifier.py, find: "def train_classifier", note: "the classifier's training loop"}
+      - {path: wsc/train/sequence.py, find: "def train_forecaster", note: "the LSTM's training loop"}
+
+  - id: regularisation
+    group: How the network learns
+    title: Regularisation and stability (weight decay, dropout, EMA, early stopping)
+    keys: [regularisation, regularization, overfitting, weight decay, dropout, ema, early stopping, gradient clipping, batch norm]
+    summary: >-
+      Ways to keep the network from memorising the training set: weight decay, dropout, augmentation,
+      an averaged copy of the weights (EMA) and stopping when validation stops improving.
+    places:
+      - {path: wsc/train/classifier.py, find: "def parameter_groups", note: "weight decay on weights, not on biases and batch norm"}
+      - {path: wsc/train/detector.py, find: "class ModelEMA", note: "exponential moving average of the weights"}
+      - {path: wsc/train/detector.py, find: "clip_grad_norm_", note: "gradient clipping"}
+      - {path: wsc/train/detector.py, find: "no better validation mAP for", note: "early stopping"}
+
+  - id: convolution
+    group: How the network learns
+    title: Convolution (what a CNN layer computes)
+    keys: [convolution, conv, kernel, filter, feature map, 3d convolution, stride, padding]
+    summary: >-
+      A small kernel slides over the image and multiplies-and-adds at every position, so the same pattern
+      detector is used everywhere in the image (shared weights).
+    places:
+      - {path: wsc/models/convolution.py, find: "def conv3d_reference", note: "convolution written as plain loops"}
+      - {path: wsc/models/convolution.py, find: "def fixed_kernels", note: "hand-made kernels (edges, motion)"}
+
+  # ------------------------------------------------------------------ pipeline
+  - id: train_pipeline
+    group: Training and inference pipeline
+    title: Training pipeline (train.bat stages)
+    keys: [pipeline, train.bat, stages, automation, batch file, run]
+    summary: >-
+      train.bat runs 16 stages in order, from the audit to the dashboard; each stage writes its results
+      and a marker, and a rerun skips what is finished.
+    places:
+      - {path: train.bat, find: "set \"STAGES=", note: "the list of stages"}
+      - {path: tools/run_detect.py, find: "def main", note: "the detection stage"}
+      - {path: tools/run_classify.py, find: "def main", note: "the classification stage"}
+
+  - id: inference
+    group: Training and inference pipeline
+    title: Inference chain (frame -> detections -> purity -> alert)
+    keys: [inference, pipeline, predict, application, nms, decode, process, real time]
+    summary: >-
+      For every frame: the detector predicts boxes, non-maximum suppression removes duplicates, only
+      detections scored 0.7 or more count, the tracker counts each object once, the monitor computes purity
+      and alerts, the LSTM forecasts.
+    places:
+      - {path: wsc/app/pipeline.py, find: "def process(self, frame_bgr):", note: "one frame through the whole chain"}
+      - {path: wsc/app/pipeline.py, find: "class Detector", note: "loads best.pt and runs the detector"}
+      - {path: wsc/models/detection.py, find: "def decode_yolo", note: "network output -> boxes and scores"}
+      - {path: wsc/models/boxes.py, find: "def nms", note: "non-maximum suppression"}
+      - {path: wsc/app/__main__.py, find: "def run_stream", note: "run.bat: a video through the chain"}
+
+  - id: quality_control
+    group: Training and inference pipeline
+    title: Tracking, purity and alerts
+    keys: [tracker, tracking, purity, alert, count, belt, contamination, window]
+    summary: >-
+      The belt moves every object about 60 px per frame, so the tracker first estimates that shift and
+      then matches boxes. Purity = target objects / all objects in the last 5 s.
+    places:
+      - {path: wsc/quality_control/tracker.py, find: "def estimate_shift", note: "one belt shift per frame"}
+      - {path: wsc/quality_control/tracker.py, find: "class IoUTracker", note: "the tracker"}
+      - {path: wsc/quality_control/filtering.py, find: "def select_detections", note: "which detections count"}
+      - {path: wsc/app/pipeline.py, find: "class StreamMonitor", note: "purity, alert and forecast per frame"}
+
+  - id: pretrained
+    group: Training and inference pipeline
+    title: Pretrained components (ImageNet weights)
+    keys: [pretrained, imagenet, transfer learning, fine-tune, weights]
+    summary: >-
+      The ResNet-18 and GoogLeNet backbones start from ImageNet weights (transfer learning) and are then
+      fine-tuned on the waste crops; worth +0.137 macro-F1 on ResNet-18.
+    places:
+      - {path: wsc/models/classifiers.py, find: "def load_imagenet_weights", note: "copies the ImageNet weights into the project's own network"}
+      - {path: tools/run_detect.py, find: "load_imagenet_weights(model.backbone", note: "the detector's backbone"}
+      - {path: tools/download_weights.py, find: "def ", note: "where the weight files come from"}
+
+  - id: checkpoints
+    group: Training and inference pipeline
+    title: Checkpoints and saved weights
+    keys: [checkpoint, best.pt, last.pt, save, weights, model file, resume]
+    summary: >-
+      Each run saves last.pt (to resume) and best.pt (the best validation epoch). A file is written to a
+      temporary name and then renamed, so a crash never leaves half a checkpoint.
+    places:
+      - {path: wsc/train/detector.py, find: "last_path, best_path = ckpt_dir / \"last.pt\", ckpt_dir / \"best.pt\"", note: "the two checkpoints"}
+      - {path: wsc/train/detector.py, find: "def _save", note: "atomic save: temporary file, then rename"}
+      - {path: wsc/app/pipeline.py, find: "class Detector", note: "the application loads the selected best.pt"}
+
+  - id: libraries
+    group: Training and inference pipeline
+    title: Libraries and versions
+    keys: [libraries, dependencies, requirements, pytorch, torch, numpy, opencv, versions]
+    summary: >-
+      Python 3.11, PyTorch 2.11 (CUDA 12.8), NumPy, OpenCV, PyYAML, matplotlib. The fundamentals use NumPy
+      only. Versions are pinned.
+    places:
+      - {path: requirements.txt, find: "torch==2.11.0", note: "pinned versions"}
+      - {path: setup.bat, find: "pip install", note: "installs them"}
+
+  # ------------------------------------------------------------------ metrics and evidence
+  - id: metrics_classification
+    group: Metrics and evidence
+    title: Classification metrics (accuracy, precision, recall, F1, confusion matrix)
+    keys: [accuracy, precision, recall, f1, macro, confusion matrix, metrics, classification]
+    summary: >-
+      Confusion matrix: rows are the true class, columns the predicted one. Precision = TP/(TP+FP),
+      recall = TP/(TP+FN), F1 = 2PR/(P+R); macro-F1 averages the eight classes equally.
+    places:
+      - {path: wsc/evaluation/classification.py, find: "def confusion_matrix", note: "the confusion matrix"}
+      - {path: wsc/evaluation/classification.py, find: "def scores_from_confusion", note: "precision, recall, F1, macro-F1"}
+      - {path: tools/build_dashboard.py, find: "def model_metrics", note: "the dashboard recomputes them from the stored predictions"}
+
+  - id: metrics_detection
+    group: Metrics and evidence
+    title: Detection metrics (IoU, AP, mAP)
+    keys: [map, ap, iou, average precision, precision recall curve, detection metrics]
+    summary: >-
+      A detection is correct if its box overlaps a true box by IoU 0.5 or more. AP is the area under the
+      precision-recall curve of one class; mAP is the mean over the classes.
+    places:
+      - {path: wsc/evaluation/detection.py, find: "def interpolated_ap", note: "AP from the precision-recall curve (101 points)"}
+      - {path: wsc/evaluation/detection.py, find: "def evaluate_detections", note: "mAP@0.5 and mAP@0.5:0.95"}
+      - {path: wsc/evaluation/detection.py, find: "def iou_matrix", note: "IoU of every pair of boxes"}
+
+  - id: metrics_regression
+    group: Metrics and evidence
+    title: Regression metrics (MAE, MSE, RMSE)
+    keys: [mae, mse, rmse, regression, error, bias, forecast error]
+    summary: >-
+      The purity forecast is a number, so it is scored by its error: MAE = mean |error|, MSE = mean error
+      squared, RMSE = square root of MSE (in percentage points; large misses count more).
+    places:
+      - {path: wsc/data/stream.py, find: "def forecast_scores", note: "MAE, RMSE, bias and alert precision/recall"}
+      - {path: wsc/quality_control/purity.py, find: "def compare", note: "purity error of the whole chain per 5 s window"}
+
+  - id: metrics_other
+    group: Metrics and evidence
+    title: Segmentation and unknown-object metrics (IoU, Dice, AUROC)
+    keys: [segmentation, dice, miou, auroc, roc, false rejection, open set]
+    summary: >-
+      Segmentation: IoU and Dice per class from the pixel confusion matrix. Unknown objects: AUROC (0.5 is
+      chance, 1 is perfect) and the false-rejection rate of known objects.
+    places:
+      - {path: wsc/evaluation/segmentation.py, find: "def scores(cm):", note: "IoU, Dice, pixel accuracy"}
+      - {path: wsc/quality_control/openset.py, find: "def auroc", note: "AUROC"}
+      - {path: wsc/quality_control/openset.py, find: "def threshold_for", note: "threshold at 5% false rejection"}
+
+  - id: baseline
+    group: Metrics and evidence
+    title: Baselines and alternatives
+    keys: [baseline, comparison, alternative, persistence, moving average, mlp, retinanet, majority]
+    summary: >-
+      Every model is compared with something simpler: the NumPy MLP on 64 SVD features (classification),
+      RetinaNet (detection), persistence and moving average (forecasting).
+    places:
+      - {path: wsc/fundamentals/mlp.py, find: "class MLP", note: "baseline MLP, NumPy only"}
+      - {path: wsc/tensor_math/svd.py, find: "class PCA", note: "the 64 SVD features it reads"}
+      - {path: wsc/models/detection.py, find: "class RetinaNet", note: "second detector architecture"}
+      - {path: tools/run_lstm.py, find: "for name in (\"lstm\", \"rnn\", \"persistence\", \"moving_average\"):", note: "the forecasting baselines"}
+
+  - id: errors
+    group: Metrics and evidence
+    title: Error analysis and robustness
+    keys: [error analysis, robustness, blur, noise, jpeg, failure, confusion, domain shift]
+    summary: >-
+      Where and why the models fail: image corruptions (blur is the worst), another plant, small objects,
+      and which class is taken for which.
+    places:
+      - {path: wsc/evaluation/robustness.py, find: "def corrupt", note: "blur, noise and JPEG corruptions"}
+      - {path: wsc/evaluation/robustness.py, find: "def location_confusion", note: "which class the detector takes for which"}
+      - {path: wsc/evaluation/robustness.py, find: "def recall_by_size", note: "recall of small, medium and large objects"}
+
+  # ------------------------------------------------------------------ reproducibility and extras
+  - id: reproducibility
+    group: Reproducibility and extras
+    title: Reproducibility (seeds, configs, tests)
+    keys: [reproducibility, seed, random, deterministic, configuration, tests, unit tests]
+    summary: >-
+      One seed (20261112) for Python, NumPy and PyTorch; every setting in configs/; 366 unit tests, some
+      re-deriving every stored result.
+    places:
+      - {path: wsc/train/device.py, find: "def seed_everything", note: "seeds Python, NumPy and PyTorch"}
+      - {path: configs/datasets.yaml, find: "seed:", note: "the project seed"}
+      - {path: tests/test_mlp.py, find: "check_mlp_gradients", note: "gradient-check test"}
+      - {path: test.bat, find: "unittest", note: "runs every test"}
+
+  - id: gradcam
+    group: Reproducibility and extras
+    title: Explainable AI (Grad-CAM)
+    keys: [grad-cam, gradcam, xai, explainable, heatmap, explanation]
+    summary: >-
+      Grad-CAM weights the last feature maps by the gradient of the class score, so the heatmap shows where
+      the classifier found its evidence. Tested with a deletion test against random regions.
+    places:
+      - {path: wsc/explain/gradcam.py, find: "def grad_cam", note: "the Grad-CAM computation"}
+      - {path: wsc/explain/gradcam.py, find: "def top_fraction_mask", note: "the deletion test's mask"}
+
+  - id: openset
+    group: Reproducibility and extras
+    title: Unknown-object check (open set)
+    keys: [unknown, open set, openset, knn, mahalanobis, energy, out of distribution]
+    summary: >-
+      Objects of classes the detector never learned are flagged by their distance to known examples in
+      the classifier's feature space (k nearest neighbours), not by low confidence alone.
+    places:
+      - {path: wsc/quality_control/openset.py, find: "class UnknownCheck", note: "the check in the application"}
+      - {path: wsc/quality_control/openset.py, find: "def score(", note: "the four unknown scores"}
+
+  - id: active
+    group: Reproducibility and extras
+    title: Active learning (review queue)
+    keys: [active learning, review, operator, uncertain, feedback, label]
+    summary: >-
+      Uncertain detections are saved for an operator to label; the labelled crops can be added to training.
+    places:
+      - {path: wsc/quality_control/review.py, find: "class ReviewQueue", note: "the queue"}
+      - {path: wsc/quality_control/review.py, find: "def label(", note: "an operator's label"}
+      - {path: tools/run_active.py, find: "def main", note: "the before/after experiment"}

@@ -10,7 +10,7 @@ const FORECAST = "#199e70";      // the LSTM's forecast
 const NEUTRAL = "#9085e9";
 const TITLES = {
   overview: "Overview", live: "Live monitor", alerts: "Alerts", analytics: "Analytics", xai: "Explainable AI",
-  reports: "Reports", models: "Model metrics", review: "Review",
+  reports: "Reports", models: "Model metrics", review: "Review", code: "Code map",
 };
 const CLASS_TEXT = {
   pet: "PET bottles and jars", pead: "HDPE containers (pead)", mixed_plastic_soft: "Soft plastic: bags, wrappers",
@@ -90,7 +90,80 @@ function go(name, args) {
   if (name === "xai") openXai();
   if (name === "models") openModels();
   if (name === "review") loadReview();
+  if (name === "code") openCode(pageArgs);
   render();
+}
+
+// ---------- code map: topic -> file and line ---------- //
+const code = { map: null, path: null, line: 1 };
+async function openCode(args) {
+  if (!code.map) {
+    try { code.map = await api("/api/code/map"); } catch (e) { banner(String(e.message || e)); return; }
+    const files = $("code-files");
+    for (const f of code.map.files) H("button", "file-link", f, files).addEventListener("click", () => showCode(f, 1));
+    $("code-open").textContent = `Open in ${code.map.editor}`;
+  }
+  if (args.q !== undefined) $("code-q").value = args.q;
+  renderCodeTopics();
+  if (args.path) showCode(args.path, Number(args.line) || 1);
+}
+function placeButton(parent, path, line, note, title) {
+  const b = H("button", "place", null, parent);
+  H("span", "place-path", line ? `${path}:${line}` : `${path} (text not found)`, b);
+  H("span", "place-note", note, b);
+  b.disabled = !line;
+  b.addEventListener("click", () => showCode(path, line, title));
+}
+function renderCodeTopics() {
+  const box = $("code-topics");
+  box.replaceChildren();
+  if (!code.map) return;
+  const q = $("code-q").value.trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
+  const text = (t) => [t.title, t.group, t.summary, ...(t.keys || []), ...t.places.map((p) => `${p.path} ${p.note}`)].join(" ").toLowerCase();
+  const shown = code.map.topics.filter((t) => words.every((w) => text(t).includes(w)));
+  let group = null;
+  for (const t of shown) {
+    if (t.group !== group) { group = t.group; H("h3", "code-group", group, box); }
+    const card = H("div", "topic", null, box);
+    H("div", "topic-title", t.title, card);
+    H("p", "topic-sum", t.summary, card);
+    for (const p of t.places) placeButton(card, p.path, p.line, p.note, t.title);
+  }
+  $("code-note").textContent = q ? `${shown.length} of ${code.map.topics.length} topics` : `${code.map.topics.length} topics · ${code.map.files.length} source files`;
+  if (q.length >= 2) {
+    if (!shown.length) searchCode(q);           // no topic: look for the words in the code itself
+    else H("button", "btn sm", `Search every file for "${q}"`, box).addEventListener("click", (e) => { e.target.remove(); searchCode(q); });
+  }
+}
+async function searchCode(q) {
+  let r;
+  try { r = await api(`/api/code/search?q=${encodeURIComponent(q)}`); } catch (e) { banner(String(e.message || e)); return; }
+  if ($("code-q").value.trim().toLowerCase() !== q) return;          // the search box changed meanwhile
+  const box = $("code-topics");
+  H("h3", "code-group", `"${q}" in the code: ${r.hits.length}${r.hits.length >= 150 ? "+" : ""} lines`, box);
+  if (!r.hits.length) H("div", "empty-box", "No line of the project's code holds this text.", box);
+  for (const h of r.hits) placeButton(box, h.path, h.line, h.text);
+}
+async function showCode(path, line, title) {
+  let r;
+  try { r = await api(`/api/code/file?path=${encodeURIComponent(path)}`); } catch (e) { banner(String(e.message || e)); return; }
+  code.path = path;
+  code.line = Math.min(Math.max(1, line || 1), r.lines.length || 1);
+  $("code-title").textContent = path;
+  $("code-sub").textContent = `${title ? `${title} · ` : ""}line ${code.line} of ${r.lines.length}`;
+  const view = $("code-view");
+  const rows = document.createDocumentFragment();
+  r.lines.forEach((t, i) => {
+    const row = H("div", i + 1 === code.line ? "ln hit" : "ln", null, rows);
+    H("span", "ln-n", String(i + 1), row);
+    H("span", "ln-t", t || " ", row);
+  });
+  view.replaceChildren(rows);
+  const hit = view.querySelector(".hit");
+  view.scrollTop = hit ? Math.max(0, hit.offsetTop - view.clientHeight / 3) : 0;
+  $("code-open").disabled = false;
+  history.replaceState(null, "", `#code?path=${encodeURIComponent(path)}&line=${code.line}`);
 }
 
 // ---------- review queue (active learning) ---------- //
@@ -161,6 +234,7 @@ function renderTop() {
   else if (state.image) sub = `${state.image.path}`;
   if (page === "xai") sub = "Why did the classifier choose this class? Grad-CAM heatmaps and confidences";
   if (page === "models") sub = "Stored results of every training stage";
+  if (page === "code") sub = "Where each topic lives in the code: forward pass, backpropagation, loss, metrics, data split...";
   if (page === "reports") sub = "CSV and PDF exports of every run";
   $("page-sub").textContent = sub;
 
@@ -857,6 +931,9 @@ async function start() {
   $("xai-prev").addEventListener("click", () => { xai.offset = Math.max(0, xai.offset - xai.limit); loadCases(); });
   $("xai-next").addEventListener("click", () => { xai.offset += xai.limit; loadCases(); });
   $("xai-load-frame").addEventListener("click", loadFrameObjects);
+  let codeTimer = null;
+  $("code-q").addEventListener("input", () => { clearTimeout(codeTimer); codeTimer = setTimeout(renderCodeTopics, 200); });
+  $("code-open").addEventListener("click", () => post("/api/code/open", { path: code.path, line: code.line }).catch((e) => banner(e.message)));
   $("quit").addEventListener("click", async () => {
     if (!window.confirm("Stop the dashboard? A run in progress is stopped and saved.")) return;
     try { await post("/api/shutdown"); } catch (e) { /* it is going down */ }

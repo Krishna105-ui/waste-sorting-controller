@@ -92,5 +92,83 @@ class DashboardArtifactTest(unittest.TestCase):
         self.assertIn(f"{t['memory']['at_most'] / 1024:g} GB or less", bench)
 
 
+class ConfusionTableTest(unittest.TestCase):
+    def test_cells_are_shaded_by_their_share_of_the_row(self):
+        page = bd.confusion_html([[3, 1], [0, 4]], ["a", "b"])
+        self.assertEqual(re.findall(r"opacity:([\d.]+)", page), ["0.675", "0.225", "0.000", "0.900"])   # 0.9 x 3/4, 1/4, 0, 1
+        self.assertEqual(page.count("cm diag"), 2)
+        self.assertIn("a predicted as b: 1 of 4 (25%)", page)
+
+
+@unittest.skipUnless((REPO / "reports" / "classify" / "data" / "labels.npz").exists(), "no stored predictions")
+class ModelMetricsTest(unittest.TestCase):
+    """The metrics the dashboard recomputes from the stored predictions equal what each stage reported."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.R = {s: json.loads((REPO / "reports" / s / "results.json").read_text(encoding="utf-8")) for s in bd.STAGES}
+        cls.M = bd.model_metrics(cls.R, "")
+
+    def test_classification(self):
+        c = self.R["classify"]
+        stored = {x["group"]: x["test"]["per_crop"] for x in c["benchmark"]}
+        stored["baseline"] = c["baseline"]["test"]["per_crop"]
+        names = {bd.CLASSIFY_NAMES.get(g, "baseline MLP (NumPy)"): g for g in stored}
+        for row in self.M["classification"]["models"]:
+            s = stored[names[row["name"]]]
+            for k in ("accuracy", "macro_precision", "macro_recall", "macro_f1"):
+                self.assertAlmostEqual(row[k], s[k], places=12, msg=(row["name"], k))
+            self.assertLessEqual(min(s["f1"]) - 1e-12, row["weighted_f1"])
+            self.assertLessEqual(row["weighted_f1"], max(s["f1"]) + 1e-12)
+        sel = stored[c["selected_overall"]]
+        m = self.M["classification"]
+        self.assertEqual(m["confusion"], sel["confusion"])
+        self.assertEqual([sum(r) for r in m["confusion"]], sel["support"])
+        for i, row in enumerate(m["per_class"]):
+            self.assertAlmostEqual(row["precision"], sel["precision"][i], places=12)
+            self.assertAlmostEqual(row["recall"], sel["recall"][i], places=12)
+            self.assertAlmostEqual(row["f1"], sel["f1"][i], places=12)
+        self.assertAlmostEqual(m["majority"]["accuracy"], max(sel["support"]) / sum(sel["support"]), places=12)
+        self.assertLess(m["majority"]["macro_f1"], m["summary"]["macro_f1"])
+
+    def test_detection(self):
+        d = self.R["detect"]
+        t = d["evaluation"][d["selected"]]["test"]
+        for k, row in enumerate(self.M["detection"]["per_class"]):
+            self.assertAlmostEqual(row["ap50"], t["ap50_per_class"][k], places=9, msg=row["name"])
+            for key in ("f1", "precision", "recall"):
+                self.assertAlmostEqual(row[key], t["best_f1"][k][key], places=9, msg=(row["name"], key))
+        self.assertAlmostEqual(self.M["detection"]["map50"], t["map50"], places=9)
+
+    def test_segmentation(self):
+        sem = self.R["segment"]["evaluation"]["test"]["semantic"]
+        m = self.M["segmentation"]
+        self.assertEqual([x["iou"] for x in m["per_class"]], sem["iou"][1:])
+        self.assertEqual([x["dice"] for x in m["per_class"]], sem["dice"][1:])
+        self.assertAlmostEqual(m["miou"], sem["miou_classes"], places=12)
+        self.assertAlmostEqual(m["pixel_accuracy"], sem["pixel_accuracy"], places=12)
+
+    def test_forecast_errors(self):
+        self.assertTrue(self.M["recomputed_forecasts"])
+        stored = self.R["lstm"]["test"]
+        names = {v: k for k, v in bd.LSTM_NAMES.items()}
+        for row in self.M["forecast"]:
+            s = stored[names[row["name"]]]
+            self.assertAlmostEqual(row["mae"], s["purity_mae_points"], places=9)
+            self.assertAlmostEqual(row["rmse"], s["purity_rmse_points"], places=9)
+            self.assertAlmostEqual(row["bias"], s["purity_bias_points"], places=9)
+            self.assertAlmostEqual(row["mse"], row["rmse"] ** 2, places=9)
+            self.assertGreaterEqual(row["rmse"], row["mae"])                 # always: the root of the mean square
+
+    def test_alerts(self):
+        q = self.R["qc"]
+        used = "per_class" if q["thresholds"]["adopted"] else "single"
+        s = q["thresholds"]["purity"]["test"][used]
+        a = self.M["alerts"]
+        self.assertAlmostEqual(a["precision"], s["alert_precision"], places=12)
+        self.assertAlmostEqual(a["recall"], s["alert_recall"], places=12)
+        self.assertEqual(a["tp"] + a["fp"] + a["fn"] + a["tn"], s["windows"])
+
+
 if __name__ == "__main__":
     unittest.main()
