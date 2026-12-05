@@ -23,12 +23,12 @@ if not defined WSC_PYTHON goto :no_python
 exit /b 0
 
 :try_python
-%* -c "import numpy, cv2, yaml, matplotlib, torch" >nul 2>nul
+%* -c "import numpy, cv2, yaml, matplotlib, scipy, torch" >nul 2>nul
 if %ERRORLEVEL% neq 0 exit /b 0
 set "WSC_PYTHON=%*"
 exit /b 0
 
 :no_python
-echo [env] ERROR: no Python interpreter with numpy, opencv, pyyaml, matplotlib and torch was found.
+echo [env] ERROR: no Python interpreter with numpy, opencv, pyyaml, matplotlib, scipy and torch was found.
 echo [env]        Tried: py -3.11, python, py -3.   Install the packages in requirements.txt.
 exit /b 1
