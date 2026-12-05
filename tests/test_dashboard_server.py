@@ -82,7 +82,8 @@ class ServerTest(unittest.TestCase):
         self.server.app.session = None
 
     def request(self, method, path, body=None, headers=None, host=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        # 60 s, not 10: the first PDF export on a fresh machine also builds matplotlib's font cache.
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         h = {"Host": host or f"127.0.0.1:{self.port}"}
         h.update(headers or {})
         conn.request(method, path, body=body, headers=h)
