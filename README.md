@@ -3,7 +3,6 @@
 [![CI](https://github.com/Krishna105-ui/waste-sorting-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishna105-ui/waste-sorting-controller/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-2.11-ee4c2c)
-![Tests](https://img.shields.io/badge/tests-381-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 By **Krishna Anand Patel**.
