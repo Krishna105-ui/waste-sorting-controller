@@ -1,7 +1,7 @@
 # Individual Contribution Record
 
 Project 07, Waste Sorting and Recycling Quality Controller · Deep Learning PBL (CSAI3027P) ·
-**individual project** · Student: *[name, roll number]* · Work from 2026-11-12 to 2026-11-21.
+**individual project** · Student: Krishna Anand Patel · Work from 2026-11-12 to 2026-11-21.
 
 > **Status: draft.** Sections 1 and 2 were prepared by the AI assistant from the project's own records
 > and state only what those records show, each with its source. **Sections 3 and 4 must be written

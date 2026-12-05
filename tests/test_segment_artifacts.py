@@ -17,6 +17,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from wsc.core import read_csv, read_json  # noqa: E402
+from _withheld import withheld  # noqa: E402
 
 SUFFIX = os.environ.get("WSC_ARTIFACT_SUFFIX", "")
 REPORT = REPO / "reports" / f"segment{SUFFIX}"
@@ -39,10 +40,12 @@ class SegmentArtifactsTest(unittest.TestCase):
             self.assertNotIn("SMOKE RUN", self.report)
         for name in FIGURES:
             path = REPORT / f"{name}.png"
-            self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
+            if not withheld(path):
+                self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
             self.assertIn(f"({name}.png)", self.report, f"{name} is not shown in the report")
         for sample in self.r["samples"]:
-            self.assertTrue((REPORT / sample).exists(), sample)
+            if not withheld(REPORT / sample):
+                self.assertTrue((REPORT / sample).exists(), sample)
 
     def test_epoch_kept_is_the_best_validation_epoch(self):
         run = self.r["run"]
@@ -56,7 +59,8 @@ class SegmentArtifactsTest(unittest.TestCase):
         self.assertAlmostEqual(run["best"]["score"], best_value, delta=1e-5)
         kept = next(h for h in evaluated if int(h["epoch"]) == run["best"]["epoch"])
         self.assertAlmostEqual(float(kept["val_score"]), best_value, delta=1e-5)
-        self.assertTrue((MODELS / RUN / "best.pt").exists())
+        if not withheld(MODELS / RUN / "best.pt"):
+            self.assertTrue((MODELS / RUN / "best.pt").exists())
         self.assertFalse((MODELS / RUN / "last.pt").exists(), "resume file left behind")
         self.assertEqual(read_json(MODELS / "selected.json")["val"], run["best"])
 

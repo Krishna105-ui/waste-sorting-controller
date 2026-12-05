@@ -18,6 +18,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from wsc.core import read_csv, read_json  # noqa: E402
+from _withheld import withheld  # noqa: E402
 
 SUFFIX = os.environ.get("WSC_ARTIFACT_SUFFIX", "")
 REPORT = REPO / "reports" / f"detect{SUFFIX}"
@@ -44,10 +45,12 @@ class DetectArtifactsTest(unittest.TestCase):
             self.assertNotIn("SMOKE RUN", self.report)
         for name in FIGURES:
             path = REPORT / f"{name}.png"
-            self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
+            if not withheld(path):
+                self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
             self.assertIn(f"({name}.png)", self.report, f"{name} is not shown in the report")
         for sample in self.r["samples"]:
-            self.assertTrue((REPORT / sample).exists(), sample)
+            if not withheld(REPORT / sample):
+                self.assertTrue((REPORT / sample).exists(), sample)
 
     def test_epoch_kept_is_the_best_validation_epoch(self):
         for name, run in self.r["runs"].items():
@@ -65,7 +68,8 @@ class DetectArtifactsTest(unittest.TestCase):
             self.assertLessEqual(first_best, run["best"]["epoch"], name)
             if run["stopped_early"]:
                 self.assertLess(run["epochs_run"], run["config"]["epochs"], name)
-            self.assertTrue((MODELS / name / "best.pt").exists(), name)
+            if not withheld(MODELS / name / "best.pt"):
+                self.assertTrue((MODELS / name / "best.pt").exists(), name)
             self.assertFalse((MODELS / name / "last.pt").exists(), f"{name}: resume file left behind")
 
     def test_selection_used_validation_only(self):

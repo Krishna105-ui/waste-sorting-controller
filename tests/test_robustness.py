@@ -8,6 +8,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from wsc.evaluation.robustness import corrupt, location_confusion, recall_by_size, size_bucket  # noqa: E402
+from _withheld import withheld  # noqa: E402
 
 
 def frame(value=128, shape=(40, 60, 3)):
@@ -114,7 +115,8 @@ class RobustnessArtifactsTest(unittest.TestCase):
         report = (ROBUSTNESS / "ROBUSTNESS_REPORT.md").read_text(encoding="utf-8")
         self.assertIn("(robustness_conditions.png)", report)
         for f in self.r["errors"]["failure_frames"]:
-            self.assertTrue((ROBUSTNESS / f["file"]).exists(), f["file"])
+            if not withheld(ROBUSTNESS / f["file"]):
+                self.assertTrue((ROBUSTNESS / f["file"]).exists(), f["file"])
 
     def test_clean_detector_score_matches_the_detect_stage(self):
         run = self.r["detector"]["run"]

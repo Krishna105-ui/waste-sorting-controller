@@ -14,7 +14,7 @@ repository), and speaker notes. Every number comes from `docs/REPORT.md` and `re
 
 ### 1. Waste Sorting and Recycling Quality Controller
 
-**On the slide:** Project 07, Deep Learning PBL (CSAI3027P) · *[name, roll number]* · November 2026 ·
+**On the slide:** Project 07, Deep Learning PBL (CSAI3027P) · Krishna Anand Patel · November 2026 ·
 a camera over a sorting belt that names, counts and checks the waste.
 
 **Figure:** `docs/figures/app_frame_120.jpg`

@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "tools"))
 from wsc.core import read_csv, read_json  # noqa: E402
+from _withheld import withheld  # noqa: E402
 
 SUFFIX = os.environ.get("WSC_ARTIFACT_SUFFIX", "")
 REPORT = REPO / "reports" / f"vae{SUFFIX}"
@@ -39,9 +40,11 @@ class VaeArtifactsTest(unittest.TestCase):
             self.assertNotIn("SMOKE RUN", self.report)
         for name in FIGURES:
             path = REPORT / f"{name}.png"
-            self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
+            if not withheld(path):
+                self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
             self.assertIn(f"({name}.png)", self.report, f"{name} is not shown in the report")
-        self.assertTrue((MODELS / "cvae.pt").exists())
+        if not withheld(MODELS / "cvae.pt"):
+            self.assertTrue((MODELS / "cvae.pt").exists())
 
     def test_kept_epoch_has_the_lowest_validation_loss_after_the_warm_up(self):
         run = read_json(EXP / "cvae_run.json")

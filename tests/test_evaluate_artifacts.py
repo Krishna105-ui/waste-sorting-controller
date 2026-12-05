@@ -18,6 +18,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from wsc.core import read_json  # noqa: E402
+from _withheld import withheld  # noqa: E402
 
 SUFFIX = os.environ.get("WSC_ARTIFACT_SUFFIX", "")
 REPORT = REPO / "reports" / f"benchmarks{SUFFIX}"
@@ -39,7 +40,8 @@ class EvaluateArtifactsTest(unittest.TestCase):
             self.assertNotIn("SMOKE RUN", self.report)
         for name in FIGURES:
             path = REPORT / f"{name}.png"
-            self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
+            if not withheld(path):
+                self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
             self.assertIn(f"({name}.png)", self.report, f"{name} is not shown in the report")
 
     def test_the_chain_used_the_selected_detector(self):

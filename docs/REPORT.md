@@ -2,7 +2,7 @@
 
 Project 07 of the Deep Learning project compendium (CSAI3027P), circular-economy domain.
 
-Author: *[student name and roll number]* · Individual project · Submitted 2026-11-21 · Status:
+Author: Krishna Anand Patel · Individual project · Submitted 2026-11-21 · Status:
 **complete draft of 2026-11-16, for the author's review** · Repository state described: commit
 `f2b881a` and later.
 

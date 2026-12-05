@@ -1,5 +1,13 @@
 # Waste Sorting and Recycling Quality Controller
 
+[![CI](https://github.com/Krishna105-ui/waste-sorting-controller/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishna105-ui/waste-sorting-controller/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.11-ee4c2c)
+![Tests](https://img.shields.io/badge/tests-381-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+By **Krishna Anand Patel**.
+
 Deep Learning PBL, Project 07 (CSAI3027P). Industry domain: circular economy.
 
 A system that looks at a conveyor-belt image, video or camera feed and reports which waste
@@ -14,6 +22,13 @@ recycling stream looks, and how the stream is changing over time.
 > the belt. Start with [`docs/REPORT.md`](docs/REPORT.md) (summary) or
 > [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) (how to run it); state and next steps in
 > [`PROJECT_PROGRESS.md`](PROJECT_PROGRESS.md).
+
+> **About missing images in this public repository.** The SortWaste dataset states no licence, so
+> its images are not redistributed here (see [`docs/DATASET_CARD.md`](docs/DATASET_CARD.md)). Sample
+> sheets, detection and failure frames, Grad-CAM and VAE images, crop-based figures, three dashboard
+> screenshots and the slide deck are therefore left out, and the reports show them as missing images.
+> Every pipeline stage writes them again on a machine that has the dataset. All code, metrics, charts,
+> ZeroWaste-f samples (CC BY-NC 4.0) and the full development history are included.
 
 ## Setup
 
@@ -145,3 +160,8 @@ The course compendium names C, C++ or Java. Python is used on the student's stat
 
 The raw datasets (ZeroWaste-f and SortWaste, about 18 GB) are not part of this repository and are
 never modified. See the dataset card for sources, licences and citation.
+
+## License
+
+Code: MIT, see [LICENSE](LICENSE). The ZeroWaste and TACO datasets are not
+included and keep their own licences; see [docs/DATASET_CARD.md](docs/DATASET_CARD.md).

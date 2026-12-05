@@ -17,6 +17,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from wsc.core import read_csv, read_json  # noqa: E402
+from _withheld import withheld  # noqa: E402
 
 SUFFIX = os.environ.get("WSC_ARTIFACT_SUFFIX", "")
 REPORT = REPO / "reports" / f"lstm{SUFFIX}"
@@ -38,7 +39,8 @@ class LstmArtifactsTest(unittest.TestCase):
             self.assertNotIn("SMOKE RUN", self.report)
         for name in FIGURES:
             path = REPORT / f"{name}.png"
-            self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
+            if not withheld(path):
+                self.assertTrue(path.exists() and path.stat().st_size > 5000, name)
             self.assertIn(f"({name}.png)", self.report, f"{name} is not shown in the report")
 
     def test_epoch_kept_is_the_lowest_validation_error(self):
@@ -47,7 +49,8 @@ class LstmArtifactsTest(unittest.TestCase):
             self.assertEqual(len(history), run["epochs_run"])
             errors = [float(h["val_composition_mae"]) for h in history]
             self.assertEqual(run["best"]["epoch"], int(np.argmin(errors)) + 1, f"{run['model']} seed {run['seed']}")
-            self.assertTrue((MODELS / f"{run['model']}_seed{run['seed']}.pt").exists())
+            if not withheld(MODELS / f"{run['model']}_seed{run['seed']}.pt"):
+                self.assertTrue((MODELS / f"{run['model']}_seed{run['seed']}.pt").exists())
 
     def test_seed_chosen_on_validation_and_spread(self):
         for model in ("lstm", "rnn"):

@@ -55,7 +55,8 @@ Nothing has been deleted. Removing these four items would free about 22 GB.
 
 Neither dataset is committed to the repository; only derived statistics, plots and a few sample
 sheets in `reports/` are. If the project is ever made public, the SortWaste sample sheet should be
-removed or the authors asked first.
+removed or the authors asked first. (Done for the public GitHub repository: every file that contains SortWaste images is
+left out of it and of its history; `tests/_withheld.py` lists them.)
 
 No people, faces, addresses or readable personal documents were seen in the sampled frames, but waste
 can contain printed personal information; frames are not published beyond the sample sheets.
